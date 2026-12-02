@@ -1,0 +1,51 @@
+Model llm_calls_raw {
+  type: 'table'
+  label: 'LLM Calls (Raw)'
+  description: 'Internal raw LLM provider calls associated with chat messages in the Orca replica.'
+  data_source_name: 'orca'
+  table_name: 'public.llm_calls'
+
+  dimension id {
+    label: 'LLM Call ID'
+    type: 'text'
+    description: 'LLM call identifier. The source schema does not declare this field as unique.'
+    hidden: true
+  }
+
+  dimension message_id {
+    label: 'Message ID'
+    type: 'text'
+    description: 'Technical identifier linking the LLM call to a chat message.'
+    hidden: true
+  }
+
+  dimension provider {
+    label: 'Provider'
+    type: 'text'
+    description: 'LLM provider that handled the call.'
+  }
+
+  dimension model {
+    label: 'Model'
+    type: 'text'
+    description: 'LLM model used for the call.'
+  }
+
+  dimension token_usage {
+    label: 'Token Usage'
+    type: 'json'
+    description: 'Structured JSON token-usage details for the call.'
+  }
+
+  dimension pricing {
+    label: 'Pricing'
+    type: 'json'
+    description: 'Structured JSON pricing details for the call.'
+  }
+
+  dimension created_at {
+    label: 'Created At'
+    type: 'datetime'
+    description: 'Timestamp when the LLM call was created.'
+  }
+}
