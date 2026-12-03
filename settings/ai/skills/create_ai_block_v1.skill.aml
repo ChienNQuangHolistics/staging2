@@ -1,5 +1,6 @@
 Skill create_ai_block_v1 {
   label: 'Create Ai Block V1'
+  disabled: true
   description: @md
     Use when the user wants a dashboard AI Block that provides a data-backed narrative inline in the dashboard — such as a summary, executive readout, key insights, callout, or top-movers note.
     

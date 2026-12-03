@@ -42,6 +42,10 @@ Dashboard ecommerce_dashboard_test_ai {
         position: pos(50, 800, 300, 125)
         layer: 10
       }
+      block t_summary {
+        position: pos(1225, 750, 575, 575)
+        layer: 12
+      }
     }
   }
   theme: H.themes.classic
@@ -281,7 +285,20 @@ Dashboard ecommerce_dashboard_test_ai {
     <h1>Net sales description</h1>
 
     ${ecommerce.metric.net_sales.description};;
-  }  
+  }
+
+  block t_summary: TextBlock {
+    content: @md
+    ## Dashboard summary
+
+    - **Users are growing steadily.** Monthly signups rise from **145** in Jan 2025 to **822** in Aug 2026, before easing to **706** in Sep 2026.
+    - **Female signups are consistently higher** than male signups across the visible period.
+    - **2025 sales trend is upward.** Gross sales increase from **314,212** in Jan 2025 to **498,994** in Dec 2025, while net sales rise from **230,790** to **347,371**.
+    - **Top gross-sales countries** in the current view are **United States (1,124,010)**, **Germany (1,094,496)**, and **Australia (1,050,706)**.
+    - The KPI cards currently show **32,573 total users** and **47,317 total orders** for the applied dashboard filters.
+
+    _Note: this is a manually written summary based on the current dashboard state. If you want, I can replace it with a live AI-generated summary block next._;;
+  }
 
   interactions: [
     FilterInteraction {
