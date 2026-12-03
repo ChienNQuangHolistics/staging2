@@ -1513,7 +1513,7 @@ Dashboard orca_llm_cost_overview {
 * **Token Token Count** is a _weighted_ total: `Non-cached input tokens * 1` + `Cached input tokens * 0.1` + `Output tokens * 5`;;
   }
   block kpi_credit_blocked_users: VizBlock {
-    label: 'Blocked users (current cycle)'
+    label: 'Users at limit (current cycle)'
     viz: MetricKpi {
       dataset: staging2_credit_usage
       value: VizFieldFull {
@@ -1606,14 +1606,14 @@ Dashboard orca_llm_cost_overview {
           uname: 'credit_pct_used'
         },
         VizFieldFull {
-          label: 'Status'
+          label: 'AI Access'
           ref: r(user_credit_status.status)
           format {
             type: 'text'
           }
         },
         VizFieldFull {
-          label: 'Limit Set On'
+          label: 'Limit From'
           ref: r(user_credit_status.limit_source)
           format {
             type: 'text'
@@ -1635,7 +1635,7 @@ Dashboard orca_llm_cost_overview {
             format: SingleFormat {
               condition {
                 operator: 'is'
-                value: 'Blocked'
+                value: 'Limit reached'
               }
               text_color: '#B91C1C'
               background_color: '#FEE2E2'
@@ -1733,7 +1733,7 @@ Dashboard orca_llm_cost_overview {
 * Amounts are in **AI credits**, not dollars
 * **Current cycle** resets with the billing cycle and ignores the time range
 * **Limit**: the user's own limit, else their role's, else the workspace limit
-* **Near limit**: 80% or more of the limit used;;
+* **AI access**: *Near limit* at 80% of the limit; *Limit reached* means AI is paused until the cycle resets;;
   }
   explicit_interactions: [
     FilterInteraction {

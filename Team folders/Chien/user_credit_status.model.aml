@@ -18,10 +18,15 @@ Model user_credit_status {
         ELSE wl.amount
       END AS effective_limit,
       CASE
-        WHEN ul.id IS NOT NULL THEN 'user'
-        WHEN rl.id IS NOT NULL THEN 'role'
-        WHEN wl.id IS NOT NULL THEN 'workspace'
-        ELSE 'none'
+        WHEN ul.id IS NOT NULL THEN 'User override'
+        WHEN rl.id IS NOT NULL THEN 'Role: ' || CASE u.role
+          WHEN 'user' THEN 'Viewer'
+          WHEN 'growth_admin' THEN 'Growth Admin'
+          WHEN 'it_admin' THEN 'IT Admin'
+          ELSE INITCAP(u.role)
+        END
+        WHEN wl.id IS NOT NULL THEN 'Workspace default'
+        ELSE 'Not set'
       END AS limit_source
     FROM public.users u
     JOIN public.credit_balances b
@@ -81,7 +86,7 @@ Model user_credit_status {
   }
 
   dimension limit_source {
-    label: 'Limit Source'
+    label: 'Limit From'
     type: 'text'
     definition: @sql {{ #SOURCE.limit_source }};;
   }
@@ -97,14 +102,14 @@ Model user_credit_status {
 
   // 80% matches the app: the personal usage menu turns orange at 20% left
   dimension status {
-    label: 'Status'
+    label: 'AI Access'
     type: 'text'
     definition: @sql
       CASE
-        WHEN {{ #SOURCE.effective_limit }} IS NULL THEN 'No limit'
-        WHEN {{ #SOURCE.usage_this_cycle }} >= {{ #SOURCE.effective_limit }} THEN 'Blocked'
+        WHEN {{ #SOURCE.effective_limit }} IS NULL THEN 'Unlimited'
+        WHEN {{ #SOURCE.usage_this_cycle }} >= {{ #SOURCE.effective_limit }} THEN 'Limit reached'
         WHEN {{ #SOURCE.usage_this_cycle }} >= 0.8 * {{ #SOURCE.effective_limit }} THEN 'Near limit'
-        ELSE 'OK'
+        ELSE 'Available'
       END;;
   }
 
@@ -115,9 +120,9 @@ Model user_credit_status {
   }
 
   measure blocked_users {
-    label: 'Blocked Users'
+    label: 'Users at Limit'
     type: 'number'
-    definition: @aql count(user_credit_status.user_id) | where(user_credit_status.status is 'Blocked');;
+    definition: @aql count(user_credit_status.user_id) | where(user_credit_status.status is 'Limit reached');;
   }
 
   measure near_limit_users {
