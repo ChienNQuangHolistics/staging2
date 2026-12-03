@@ -1761,6 +1761,12 @@ Dashboard orca_llm_cost_overview {
 * **Limit**: the user's own limit, else their role's, else the workspace limit
 * **AI access**: *Near limit* at 80% of the limit; *Limit reached* means AI is paused until the cycle resets;;
   }
+  block t_dcvj: TextBlock {
+    content: @md Add a filter for cycle here;;
+  }
+  block t_jom0: TextBlock {
+    content: @md <- Display average credits user per user instead. The sum doesn't add value here. The sum can be viewed in other "Cost" dashboards already. The average gives the admin an idea how much they should set for their users overtime.;;
+  }
   explicit_interactions: [
     FilterInteraction {
       from: 'f_credit_user_id'
@@ -2238,9 +2244,63 @@ Dashboard orca_llm_cost_overview {
       ]
     }
   ]
-
   view: TabLayout {
     label: 'View 1'
+    tab tab_usage_limits: CanvasLayout {
+      label: 'Usage & Limits'
+      width: 1940
+      grid_size: 20
+      auto_expand_vertically: true
+      block kpi_credit_blocked_users {
+        position: pos(20, 140, 260, 100)
+        layer: 1
+      }
+      block kpi_credit_near_limit_users {
+        position: pos(300, 140, 260, 100)
+        layer: 1
+      }
+      block kpi_credit_total_usage {
+        position: pos(580, 140, 260, 100)
+        layer: 1
+      }
+      block f_credit_user_id {
+        position: pos(300, 20, 280, 80)
+        layer: 1
+      }
+      block t_credit_usage_note {
+        position: pos(1560, 140, 360, 160)
+        layer: 1
+      }
+      block v_credit_usage_vs_limit {
+        position: pos(20, 320, 1900, 520)
+        layer: 1
+      }
+      block f_credit_used_at {
+        position: pos(20, 860, 240, 80)
+        layer: 1
+      }
+      block f_credit_period_grain {
+        position: pos(280, 860, 200, 80)
+        layer: 1
+      }
+      block v_credit_usage_by_user_over_time {
+        position: pos(20, 940, 1900, 700)
+        layer: 1
+      }
+      block t_dcvj {
+        position: pos(20, 40, 220, 60)
+        layer: 1
+      }
+      block t_jom0 {
+        position: pos(880, 140, 360, 120)
+        layer: 1
+      }
+      mobile {
+        mode: 'auto'
+      }
+      default_zoom: 'fit_to_width'
+      height: 1660
+    }
     tab view_1: CanvasLayout {
       label: 'Cost Overview'
       width: 1940
@@ -2309,9 +2369,6 @@ Dashboard orca_llm_cost_overview {
       width: 1940
       grid_size: 20
       auto_expand_vertically: true
-      mobile {
-        mode: 'auto'
-      }
       block v_6y1y {
         position: pos(20, 240, 1900, 940)
         layer: 1
@@ -2352,51 +2409,8 @@ Dashboard orca_llm_cost_overview {
         position: pos(1300, 20, 280, 80)
         layer: 1
       }
-      default_zoom: 'fit_to_width'
-    }
-    tab tab_usage_limits: CanvasLayout {
-      label: 'Usage & Limits'
-      width: 1940
-      grid_size: 20
-      auto_expand_vertically: true
       mobile {
         mode: 'auto'
-      }
-      block kpi_credit_blocked_users {
-        position: pos(20, 20, 260, 100)
-        layer: 1
-      }
-      block kpi_credit_near_limit_users {
-        position: pos(300, 20, 260, 100)
-        layer: 1
-      }
-      block kpi_credit_total_usage {
-        position: pos(580, 20, 260, 100)
-        layer: 1
-      }
-      block f_credit_user_id {
-        position: pos(860, 20, 280, 80)
-        layer: 1
-      }
-      block t_credit_usage_note {
-        position: pos(1560, 20, 360, 160)
-        layer: 1
-      }
-      block v_credit_usage_vs_limit {
-        position: pos(20, 200, 1900, 520)
-        layer: 1
-      }
-      block f_credit_used_at {
-        position: pos(20, 740, 230, 70)
-        layer: 1
-      }
-      block f_credit_period_grain {
-        position: pos(270, 740, 200, 70)
-        layer: 1
-      }
-      block v_credit_usage_by_user_over_time {
-        position: pos(20, 820, 1900, 700)
-        layer: 1
       }
       default_zoom: 'fit_to_width'
     }
@@ -2406,9 +2420,6 @@ Dashboard orca_llm_cost_overview {
       height: 1180
       grid_size: 20
       auto_expand_vertically: true
-      mobile {
-        mode: 'auto'
-      }
       block v_arhn {
         position: pos(20, 116, 330, 150)
         layer: 1
@@ -2448,6 +2459,9 @@ Dashboard orca_llm_cost_overview {
       }
       block f_user_id {
         position: pos(1300, 20, 280, 80)
+      }
+      mobile {
+        mode: 'auto'
       }
       default_zoom: 'fit_to_width'
     }
@@ -2513,9 +2527,6 @@ Dashboard orca_llm_cost_overview {
       width: 1940
       grid_size: 20
       auto_expand_vertically: true
-      mobile {
-        mode: 'auto'
-      }
       block f_llm_call_time {
         position: pos(20, 20, 230, 70)
         layer: 1
@@ -2556,6 +2567,9 @@ Dashboard orca_llm_cost_overview {
         position: pos(1660, 20, 260, 200)
         layer: 1
       }
+      mobile {
+        mode: 'auto'
+      }
       default_zoom: 'fit_to_width'
     }
     tab token_count_by_chat: CanvasLayout {
@@ -2564,9 +2578,6 @@ Dashboard orca_llm_cost_overview {
       height: 1180
       grid_size: 15
       auto_expand_vertically: true
-      mobile {
-        mode: 'auto'
-      }
       block f_llm_call_time {
         position: pos(20, 20, 230, 70)
       }
@@ -2606,6 +2617,9 @@ Dashboard orca_llm_cost_overview {
       }
       block t_6jz1 {
         position: pos(1635, 15, 255, 195)
+      }
+      mobile {
+        mode: 'auto'
       }
       default_zoom: 'fit_to_width'
     }
