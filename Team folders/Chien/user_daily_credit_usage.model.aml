@@ -11,12 +11,30 @@ Model user_daily_credit_usage {
       u.name,
       u.email,
       l.created_at,
-      -(l.delta_free + l.delta_paid) AS credits
+      -(l.delta_free + l.delta_paid) AS credits,
+      CAST(COALESCE(last_reset.created_at, first_log.created_at) AS date) AS cycle_start
     FROM public.credit_balance_logs l
     JOIN public.credit_balances b
       ON b.id = l.balance_id AND b.credit_type = 'ai'
     JOIN public.users u
       ON u.id = l.user_id
+    -- A cycle runs from one reset log to the next, ordered by id like Credit::BalanceService
+    LEFT JOIN LATERAL (
+      SELECT r.created_at
+      FROM public.credit_balance_logs r
+      WHERE r.balance_id = l.balance_id
+        AND r.operation_type = 'reset'
+        AND r.id < l.id
+      ORDER BY r.id DESC
+      LIMIT 1
+    ) last_reset ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT f.created_at
+      FROM public.credit_balance_logs f
+      WHERE f.balance_id = l.balance_id
+      ORDER BY f.id
+      LIMIT 1
+    ) first_log ON TRUE
     WHERE l.operation_type = 'deduct'
       AND l.user_id IS NOT NULL;;
 
@@ -49,6 +67,33 @@ Model user_daily_credit_usage {
     label: 'Used At'
     type: 'datetime'
     definition: @sql {{ #SOURCE.created_at }};;
+  }
+
+  dimension cycle_start {
+    label: 'Cycle Start'
+    type: 'date'
+    description: 'Start of the credit cycle the usage falls in: the latest reset before it, or the first ledger entry if the balance was never reset.'
+    definition: @sql {{ #SOURCE.cycle_start }};;
+  }
+
+  param period_grain {
+    label: 'Group by'
+    type: 'text'
+    allowed_values: ['Day', 'Week', 'Month', 'Cycle']
+  }
+
+  dimension period {
+    label: 'Period'
+    type: 'date'
+    definition: @aql case(
+      when: 'Cycle' in user_daily_credit_usage.period_grain,
+      then: user_daily_credit_usage.cycle_start,
+      when: 'Month' in user_daily_credit_usage.period_grain,
+      then: user_daily_credit_usage.used_at | month(),
+      when: 'Week' in user_daily_credit_usage.period_grain,
+      then: user_daily_credit_usage.used_at | week(),
+      else: user_daily_credit_usage.used_at | day()
+    );;
   }
 
   dimension credit_amount {

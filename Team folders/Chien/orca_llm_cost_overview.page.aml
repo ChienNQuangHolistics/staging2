@@ -1672,6 +1672,21 @@ Dashboard orca_llm_cost_overview {
       }
     }
   }
+  block f_credit_period_grain: FilterBlock {
+    label: 'Group by'
+    type: 'field'
+    source: FieldFilterSource {
+      dataset: staging2_credit_usage
+      field: r(user_daily_credit_usage.period_grain)
+    }
+    default {
+      operator: 'is'
+      value: 'Day'
+    }
+    settings {
+      input_type: 'single'
+    }
+  }
   block v_credit_usage_by_user_over_time: VizBlock {
     label: 'Credits Used by User over Time'
     viz: PivotTable {
@@ -1694,9 +1709,8 @@ Dashboard orca_llm_cost_overview {
       ]
       columns: [
         VizFieldFull {
-          label: 'Date'
-          ref: r(user_daily_credit_usage.used_at)
-          transformation: 'datetrunc day'
+          label: 'Period'
+          ref: r(user_daily_credit_usage.period)
           format {
             type: 'date'
             pattern: 'LLL dd, yyyy'
@@ -1736,6 +1750,13 @@ Dashboard orca_llm_cost_overview {
 * **AI access**: *Near limit* at 80% of the limit; *Limit reached* means AI is paused until the cycle resets;;
   }
   explicit_interactions: [
+    FilterInteraction {
+      from: 'f_credit_period_grain'
+      to: [
+        'v_credit_usage_by_user_over_time'
+      ]
+      field: r(user_daily_credit_usage.period_grain)
+    },
     FilterInteraction {
       from: 'f_credit_used_at'
       to: [
@@ -2334,6 +2355,10 @@ Dashboard orca_llm_cost_overview {
       }
       block f_credit_used_at {
         position: pos(20, 740, 230, 70)
+        layer: 1
+      }
+      block f_credit_period_grain {
+        position: pos(270, 740, 200, 70)
         layer: 1
       }
       block v_credit_usage_by_user_over_time {
