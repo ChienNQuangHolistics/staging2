@@ -1,0 +1,131 @@
+Model conversations {
+  type: 'table'
+  label: 'Conversations'
+  description: 'Conversation records from the Orca replica, including ownership, lifecycle, and active request details.'
+  data_source_name: 'orca'
+  table_name: 'public.archive_conversations'
+
+  dimension id {
+    label: 'Conversation ID'
+    type: 'text'
+    description: 'Unique identifier for the conversation.'
+    primary_key: true
+    hidden: true
+  }
+
+  dimension title {
+    label: 'Title'
+    type: 'text'
+    description: 'User-facing conversation title, limited to its first 20 words.'
+    definition: @sql
+      regexp_replace(
+        {{ #SOURCE.title }},
+        '^((?:\\S+\\s+){19}\\S+)\\s+.*$',
+        '\\1…'
+      )
+    ;;
+  }
+
+  dimension agent_name {
+    label: 'Agent Name'
+    type: 'text'
+    description: 'Name of the AI agent associated with the conversation.'
+  }
+
+  dimension origin {
+    label: 'Origin'
+    type: 'text'
+    description: 'Source or channel where the conversation originated.'
+    definition: @sql
+      case {{ #SOURCE.origin }}
+      when 'ui.generate_insight' then
+        'ui.generate_insight_for_chat'
+      when 'unknown' then
+        case
+        when {{ #SOURCE.agent_name }} = 'verify_secret' then
+          'ui.verify_provider'
+        when {{ #SOURCE.agent_name }} like 'suga_%' then
+          'ui.generate_' || replace({{ #SOURCE.agent_name }}, 'suga_', '')
+        when {{ #SOURCE.agent_name }} = 'wisdom' then
+          'ui.generate_insight_for_chat'
+        else
+          'unknown'
+        end
+      else
+        {{ #SOURCE.origin }}
+      end
+    ;;
+  }
+
+  dimension aml_env {
+    label: 'AML Environment'
+    type: 'text'
+    description: 'AMQL environment associated with the conversation.'
+    hidden: true
+  }
+
+  dimension env {
+    label: 'Environment'
+    type: 'text'
+    description: 'Environment where the conversation was made.'
+    definition: @aql
+      case(
+        when: conversations.aml_env == 'live', then: 'Reporting',
+        when: conversations.aml_env == 'aml_studio', then: 'Development',
+        else: '(unknown)'
+      )
+    ;;
+  }
+
+  dimension tenant_id {
+    label: 'Tenant ID'
+    type: 'number'
+    description: 'Technical identifier of the tenant that owns the conversation.'
+  }
+
+  dimension user_id {
+    label: 'User ID'
+    type: 'number'
+    description: 'Technical identifier of the user associated with the conversation.'
+  }
+
+  dimension created_at {
+    label: 'Created At'
+    type: 'datetime'
+    description: 'Timestamp when the conversation was created.'
+  }
+
+  dimension updated_at {
+    label: 'Updated At'
+    type: 'datetime'
+    description: 'Timestamp when the conversation was last updated.'
+  }
+
+  dimension active_request_id {
+    label: 'Active Request ID'
+    type: 'text'
+    description: 'Technical identifier of the request currently active for the conversation.'
+    hidden: true
+  }
+
+  dimension active_turn_started_at {
+    label: 'Active Turn Started At'
+    type: 'datetime'
+    description: 'Timestamp when the active conversation turn started.'
+    hidden: true
+  }
+
+  dimension active_turn_last_seen_at {
+    label: 'Active Turn Last Seen At'
+    type: 'datetime'
+    description: 'Most recent timestamp observed for the active conversation turn.'
+    hidden: true
+  }
+
+  dimension active_job_id {
+    label: 'Active Job ID'
+    type: 'number'
+    description: 'Technical identifier of the job currently active for the conversation.'
+    hidden: true
+  }
+}

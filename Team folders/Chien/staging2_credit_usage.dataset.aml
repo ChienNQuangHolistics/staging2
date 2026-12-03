@@ -1,0 +1,22 @@
+Dataset staging2_credit_usage {
+  __engine__: 'aql'
+  label: 'Staging2 Credit Usage'
+  description: 'Credit balance activity, aggregated credit usage, and configured credit limits from staging2.'
+  data_source_name: 'staging2'
+
+  models: [
+    public_credit_balance_logs,
+    public_credit_usage_totals,
+    public_credit_limits,
+  ]
+
+  relationships: []
+
+  // These models are exposed for independent reporting. No relationship is declared because
+  // their table grains differ and a join would risk duplicating credit amounts.
+  view {
+    model public_credit_balance_logs { }
+    model public_credit_usage_totals { }
+    model public_credit_limits { }
+  }
+}

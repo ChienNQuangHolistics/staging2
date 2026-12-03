@@ -1,0 +1,110 @@
+Model user_chat_messages {
+  type: 'query'
+  label: 'User Chat Messages'
+  description: 'Exactly one confirmed user-authored message per non-null root request. If duplicate user-role records exist in a request tree, the earliest created message is retained, with message ID as a deterministic tie-breaker.'
+  data_source_name: 'orca'
+
+  models: [chat_messages]
+
+  query: @sql
+    select distinct on ({{ #chat_messages.root_request_id }})
+      {{ #chat_messages.id }} as id,
+      {{ #chat_messages.conversation_id }} as conversation_id,
+      {{ #chat_messages.request_id }} as request_id,
+      {{ #chat_messages.root_request_id }} as root_request_id,
+      {{ #chat_messages.created_at }} as created_at,
+      {{ #chat_messages.role }} as role,
+      {{ #chat_messages.metadata }} as metadata
+      -- {{ #chat_messages.data }}->'meta'->>'h_context_foreground' as foreground_context
+    from {{ #chat_messages }}
+    where {{ #chat_messages.role }} = 'user'
+      and {{ #chat_messages.root_request_id }} is not null
+    order by
+      {{ #chat_messages.root_request_id }},
+      {{ #chat_messages.created_at }},
+      {{ #chat_messages.id }};;
+
+  dimension id {
+    label: 'Message ID'
+    type: 'text'
+    description: 'Unique identifier for the confirmed user message in the request tree.'
+    primary_key: true
+    definition: @sql {{ #SOURCE.id }};;
+  }
+
+  dimension conversation_id {
+    label: 'Conversation ID'
+    type: 'text'
+    description: 'Technical identifier linking the user message to its conversation.'
+    definition: @sql {{ #SOURCE.conversation_id }};;
+  }
+
+  dimension request_id {
+    label: 'Request ID'
+    type: 'text'
+    description: 'Request identifier associated with the confirmed user message.'
+    definition: @sql {{ #SOURCE.request_id }};;
+  }
+
+  dimension root_request_id {
+    label: 'Root Request ID'
+    type: 'text'
+    description: 'Root request identifier for the request tree containing the user message.'
+    definition: @sql {{ #SOURCE.root_request_id }};;
+  }
+
+  dimension created_at {
+    label: 'Created At'
+    type: 'datetime'
+    description: 'Timestamp when the user message was created.'
+    definition: @sql {{ #SOURCE.created_at }};;
+  }
+
+  dimension role {
+    label: 'Role'
+    type: 'text'
+    description: 'Message author role; the query restricts this model to user.'
+    definition: @sql {{ #SOURCE.role }};;
+  }
+
+  dimension metadata {
+    label: 'Metadata'
+    type: 'json'
+    definition: @sql {{ #SOURCE.metadata }};;
+  }
+
+  dimension foreground_context {
+    label: 'Foreground context'
+    type: 'text'
+    description: 'Foreground context of the user request'
+    definition: @sql
+      coalesce(
+        CASE WHEN {{ metadata }}->>'foreground_type' = 'none' THEN NULL
+        ELSE {{ metadata }}->>'foreground_type' END
+      , '(others)')
+    ;;
+  }
+
+  // dimension raw_foreground_context {
+  //   label: 'Raw foreground context'
+  //   type: 'text'
+  //   description: ''
+  //   hidden: true
+  //   definition: @sql {{ #SOURCE.foreground_context }};;
+  // }
+
+  // dimension foreground_context {
+  //   label: 'Foreground context'
+  //   type: 'text'
+  //   description: 'Foreground context of the user request'
+  //   definition: @aql
+  //     case(
+  //       when: user_chat_messages.raw_foreground_context like "I'm _exploring dataset_%", then: 'explore_dataset',
+  //       when: user_chat_messages.raw_foreground_context like "I'm viewing Dashboard%", then: 'view_dashboard',
+  //       when: user_chat_messages.raw_foreground_context like "I'm editing Dashboard%", then: 'edit_dashboard',
+  //       when: user_chat_messages.raw_foreground_context like "I'm building a new, unsaved dashboard%", then: 'new_dashboard',
+  //       else: '(others)'
+  //     )
+  //   ;;
+  // }
+}

@@ -1,0 +1,77 @@
+Model chat_messages {
+  type: 'table'
+  label: 'Chat Messages'
+  description: 'Individual messages exchanged within Orca conversations.'
+  data_source_name: 'orca'
+  table_name: 'public.archive_chat_messages'
+
+  dimension id {
+    label: 'Message ID'
+    type: 'text'
+    description: 'Message identifier. The source schema does not declare this field as unique.'
+    hidden: true
+  }
+
+  dimension role {
+    label: 'Role'
+    type: 'text'
+    description: 'Role of the message author, such as user or assistant.'
+  }
+
+  dimension conversation_id {
+    label: 'Conversation ID'
+    type: 'text'
+    description: 'Technical identifier linking the message to its conversation.'
+    hidden: true
+  }
+
+  dimension created_at {
+    label: 'Created At'
+    type: 'datetime'
+    description: 'Timestamp when the message was created.'
+  }
+
+  dimension seq_index {
+    label: 'Sequence Index'
+    type: 'number'
+    description: 'Technical ordering index of the message within its conversation.'
+    hidden: true
+  }
+
+  dimension request_id {
+    label: 'Request ID'
+    type: 'text'
+    description: 'Technical identifier of the request that produced or includes the message.'
+    hidden: true
+  }
+
+  dimension root_request_id {
+    label: 'Root Request ID'
+    type: 'text'
+    description: 'Technical identifier of the root request in the request chain.'
+    hidden: true
+  }
+
+  dimension parent_request_id {
+    label: 'Parent Request ID'
+    type: 'text'
+    description: 'Technical identifier of the parent request in the request chain.'
+    hidden: true
+  }
+
+  // dimension data {
+  //   label: 'Data'
+  //   type: 'json'
+  //   description: ''
+  //   hidden: true
+  //   definition: @sql {{ #SOURCE.data }};;
+  // }
+
+  dimension metadata {
+    label: 'Metadata'
+    type: 'json'
+    description: ''
+    hidden: true
+    definition: @sql {{ #SOURCE.metadata }};;
+  }
+}

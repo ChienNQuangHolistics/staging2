@@ -1,0 +1,38 @@
+Dataset orca_replica {
+  __engine__: 'aql'
+  label: 'Orca Replica'
+  description: 'Conversations, chat messages, and LLM call activity from the Orca replica.'
+  data_source_name: 'orca'
+
+  models: [
+    conversations,
+    chat_messages,
+    user_chat_messages,
+    llm_calls_raw,
+    llm_calls,
+  ]
+
+  relationships: [
+    // Direct reporting path for individual messages.
+    relationship(chat_messages.conversation_id > conversations.id, true),
+
+    // Confirmed user messages identify the owning conversation for call attribution.
+    relationship(user_chat_messages.conversation_id > conversations.id, true),
+
+    // Attributed provider calls belong to their confirmed user message.
+    relationship(llm_calls.user_message_id > user_chat_messages.id, true),
+  ]
+
+  // Expose only report-ready models; raw and intermediate models remain internal.
+  view {
+    model conversations { }
+    model user_chat_messages { }
+    model llm_calls { }
+  }
+
+  permission tenant_access {
+    field: r(conversations.tenant_id)
+    operator: 'matches_user_attribute'
+    value: 'tenant_id'
+  }
+}

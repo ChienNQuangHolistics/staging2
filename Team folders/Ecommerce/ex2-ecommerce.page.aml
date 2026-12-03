@@ -1,0 +1,450 @@
+Dashboard untitled_3 {
+  title: 'Ecommerce Dashboard'
+  description: ''''''
+  view: TabLayout {
+    label: 'View 1'
+    tab tab1: CanvasLayout {
+      label: 'Tab 1'
+      width: 1245
+      height: 1500
+      grid_size: 5
+      block v1 {
+        position: pos(30, 5, 260, 140)
+        layer: 1
+      }
+      block v2 {
+        position: pos(30, 150, 260, 145)
+        layer: 2
+      }
+      block v3 {
+        position: pos(295, 5, 510, 290)
+        layer: 3
+      }
+      block v4 {
+        position: pos(815, 5, 400, 290)
+        layer: 4
+      }
+      block v5 {
+        position: pos(25, 300, 780, 520)
+        layer: 5
+      }
+      block v6 {
+        position: pos(810, 300, 400, 520)
+        layer: 6
+      }
+      block v_u3ll {
+        position: pos(25, 835, 1185, 410)
+        layer: 6
+      }
+      block v_u1mr {
+        position: pos(25, 1250, 1185, 215)
+      }
+    }
+  }
+  theme: H.themes.oasis
+  block v1: VizBlock {
+    label: 'Total Users compared with Total Users (Prev. 1y)'
+    viz: MetricKpi {
+      dataset: ecommerce
+      value: VizFieldFull {
+        label: 'Total Users'
+        ref: ref('ecommerce_orders', 'user_id')
+        aggregation: 'count'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+      settings {
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+      }
+    }
+    settings {
+      hide_label: true
+    }
+  }
+  block v2: VizBlock {
+    label: 'Count of Order Id'
+    viz: MetricKpi {
+      dataset: ecommerce
+      value: VizFieldFull {
+        label: 'Total Orders'
+        ref: ref('ecommerce_order_items', 'order_id')
+        aggregation: 'count'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+      settings {
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+      }
+    }
+    settings {
+      hide_label: true
+    }
+  }
+  block v3: VizBlock {
+    label: 'Total Users by Month Sign Up At'
+    viz: LineChart {
+      dataset: ecommerce
+      filter {
+        field: ref('ecommerce_users', 'sign_up_at')
+        operator: 'matches'
+        value: 'last 3 years'
+      }
+      x_axis: VizFieldFull {
+        ref: ref('ecommerce_users', 'sign_up_at')
+        transformation: 'datetrunc month'
+        format {
+          type: 'date'
+          pattern: 'LLL yyyy'
+        }
+      }
+      y_axis {
+        series {
+          field: VizFieldFull {
+            label: 'Total Users'
+            ref: ref('ecommerce_users', 'id')
+            aggregation: 'count'
+            format {
+              type: 'number'
+              pattern: 'inherited'
+            }
+          }
+        }
+      }
+      settings {
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+      }
+    }
+  }
+  block v4: VizBlock {
+    label: 'Total Orders by Gender'
+    viz: PieChart {
+      dataset: ecommerce
+      legend: VizFieldFull {
+        ref: ref('ecommerce_users', 'gender')
+        format {
+          type: 'text'
+        }
+      }
+      series {
+        field: VizFieldFull {
+          label: 'orders'
+          ref: ref('ecommerce_orders', 'id')
+          aggregation: 'count'
+          format {
+            type: 'number'
+            pattern: 'inherited'
+          }
+        }
+      }
+      settings {
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+      }
+    }
+  }
+  block v5: VizBlock {
+    label: 'Order Details'
+    viz: DataTable {
+      dataset: ecommerce
+      fields: [
+        VizFieldFull {
+          ref: r(ecommerce_orders.id)
+          format {
+            type: 'number'
+            pattern: 'inherited'
+          }
+          uname: 'ecommerce_orders_id'
+        },
+        VizFieldFull {
+          label: 'City'
+          ref: r(ecommerce_cities.name)
+          format {
+            type: 'text'
+          }
+          uname: 'ecommerce_cities_name'
+        },
+        VizFieldFull {
+          ref: r(ecommerce_orders.status)
+          description: VizFieldDescription {
+            type: 'inherit'
+          }
+          format {
+            type: 'text'
+          }
+          uname: 'ecommerce_orders_status'
+        },
+        VizFieldFull {
+          ref: r(ecommerce_orders.discount)
+          format {
+            type: 'number'
+            pattern: 'inherited'
+          }
+        },
+        VizFieldFull {
+          ref: r(ecommerce_orders.delivery_attempts)
+          format {
+            type: 'number'
+            pattern: 'inherited'
+          }
+        }
+      ]
+      settings {
+        show_row_number: true
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+        column_styles: [
+          ColumnStyle {
+            key: 'ecommerce_orders_id'
+            width: 136
+          },
+          ColumnStyle {
+            key: 'ecommerce_cities_name'
+            width: 295
+          },
+          ColumnStyle {
+            key: 'ecommerce_orders_status'
+            width: 305
+          }
+        ]
+      }
+    }
+  }
+  block v6: VizBlock {
+    label: 'Total Orders by Country'
+    viz: ColumnChart {
+      dataset: ecommerce
+      x_axis: VizFieldFull {
+        ref: r(ecommerce_countries.name)
+        format {
+          type: 'text'
+        }
+      }
+      legend: VizFieldFull {
+        ref: r(ecommerce_orders.status)
+        format {
+          type: 'text'
+        }
+      }
+      y_axis {
+        settings {
+          stack_series_by: 'value'
+        }
+        series {
+          field: VizFieldFull {
+            label: 'Total Orders'
+            ref: r(ecommerce_orders.id)
+            aggregation: 'count'
+            format {
+              type: 'number'
+              pattern: 'inherited'
+            }
+          }
+        }
+      }
+      settings {
+        x_axis_show_null_datetime: true
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+      }
+    }
+  }
+  block v_u3ll: VizBlock {
+    label: 'Gross sales by Name and Continent Name'
+    viz: PivotTable {
+      dataset: ecommerce
+      rows: [
+        VizFieldFull {
+          ref: r(ecommerce_products.name)
+          format {
+            type: 'text'
+          }
+        }
+      ]
+      columns: [
+        VizFieldFull {
+          ref: r(ecommerce_countries.continent_name)
+          format {
+            type: 'text'
+          }
+        }
+      ]
+      values: [
+        r(ecommerce.gross_sales)
+      ]
+      settings {
+        show_row_total: true
+        show_column_total: true
+        row_limit: 5000
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+        value_labels_position {
+          placement: 'rows'
+        }
+      }
+    }
+  }
+  block v_u1mr: VizBlock {
+    label: 'Month Created At, Date and 4 more'
+    viz: MetricSheet {
+      dataset: ecommerce
+      date_field: VizFieldFull {
+        ref: r(ecommerce_orders.created_at)
+        transformation: 'datetrunc month'
+        format {
+          type: 'date'
+          pattern: 'LLL yyyy'
+        }
+      }
+      rows: [
+        MetricSeries {
+          field: VizFieldFull {
+            ref: r(ecommerce.gross_sales)
+            format {
+              type: 'number'
+              pattern: 'inherited'
+            }
+          }
+        },
+        MetricSeries {
+          field: VizFieldFull {
+            ref: r(ecommerce.net_sales)
+            format {
+              type: 'number'
+              pattern: 'inherited'
+            }
+          }
+        }
+      ]
+      settings {
+        aggregate_awareness {
+          enabled: true
+          debug_comments: true
+        }
+      }
+    }
+  }
+  explicit_interactions: [
+    FilterInteraction {
+      from: 'v1'
+      to: [
+        'v2',
+        'v3',
+        'v4',
+        'v5',
+        'v6',
+        'v_u3ll',
+        'v_u1mr'
+      ]
+    },
+    FilterInteraction {
+      from: 'v2'
+      to: [
+        'v1',
+        'v3',
+        'v4',
+        'v5',
+        'v6',
+        'v_u3ll',
+        'v_u1mr'
+      ]
+    },
+    FilterInteraction {
+      from: 'v3'
+      to: [
+        'v1',
+        'v2',
+        'v4',
+        'v5',
+        'v6',
+        'v_u3ll',
+        'v_u1mr'
+      ]
+    },
+    FilterInteraction {
+      from: 'v4'
+      to: [
+        'v1',
+        'v2',
+        'v3',
+        'v5',
+        'v6',
+        'v_u3ll',
+        'v_u1mr'
+      ]
+    },
+    FilterInteraction {
+      from: 'v5'
+      to: [
+        'v1',
+        'v2',
+        'v3',
+        'v4',
+        'v6',
+        'v_u3ll',
+        'v_u1mr'
+      ]
+    },
+    FilterInteraction {
+      from: 'v6'
+      to: [
+        'v1',
+        'v2',
+        'v3',
+        'v4',
+        'v5',
+        'v_u3ll',
+        'v_u1mr'
+      ]
+    },
+    FilterInteraction {
+      from: 'v_u3ll'
+      to: [
+        'v1',
+        'v2',
+        'v3',
+        'v4',
+        'v5',
+        'v6',
+        'v_u1mr'
+      ]
+    },
+    FilterInteraction {
+      from: 'v_u1mr'
+      to: [
+        'v1',
+        'v2',
+        'v3',
+        'v4',
+        'v5',
+        'v6',
+        'v_u3ll'
+      ]
+    }
+  ]
+  settings {
+    timezone: 'Etc/UTC'
+    cache_duration: 1440
+    autorun_on_open: true
+  }
+}
