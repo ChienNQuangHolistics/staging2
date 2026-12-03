@@ -1512,7 +1512,237 @@ Dashboard orca_llm_cost_overview {
 * Showing data since **Sep 18th 2026**
 * **Token Token Count** is a _weighted_ total: `Non-cached input tokens * 1` + `Cached input tokens * 0.1` + `Output tokens * 5`;;
   }
+  block kpi_credit_blocked_users: VizBlock {
+    label: 'Blocked users (current cycle)'
+    viz: MetricKpi {
+      dataset: staging2_credit_usage
+      value: VizFieldFull {
+        label: ' '
+        ref: r(user_credit_status.blocked_users)
+        format {
+          type: 'number'
+          pattern: '#,###0'
+        }
+      }
+    }
+  }
+  block kpi_credit_near_limit_users: VizBlock {
+    label: 'Near-limit users (current cycle)'
+    viz: MetricKpi {
+      dataset: staging2_credit_usage
+      value: VizFieldFull {
+        label: ' '
+        ref: r(user_credit_status.near_limit_users)
+        format {
+          type: 'number'
+          pattern: '#,###0'
+        }
+      }
+    }
+  }
+  block kpi_credit_total_usage: VizBlock {
+    label: 'Credits used (current cycle)'
+    viz: MetricKpi {
+      dataset: staging2_credit_usage
+      value: VizFieldFull {
+        label: ' '
+        ref: r(user_credit_status.total_usage)
+        format {
+          type: 'number'
+          pattern: '#,###0.00'
+        }
+      }
+    }
+  }
+  block v_credit_usage_vs_limit: VizBlock {
+    label: 'Current Cycle: Credit Usage vs Limit by User'
+    viz: DataTable {
+      dataset: staging2_credit_usage
+      fields: [
+        VizFieldFull {
+          label: 'Name'
+          ref: r(user_credit_status.name)
+          format {
+            type: 'text'
+          }
+        },
+        VizFieldFull {
+          label: 'Email'
+          ref: r(user_credit_status.email)
+          format {
+            type: 'text'
+          }
+        },
+        VizFieldFull {
+          label: 'Role'
+          ref: r(user_credit_status.role)
+          format {
+            type: 'text'
+          }
+        },
+        VizFieldFull {
+          label: 'Credits Used'
+          ref: r(user_credit_status.usage_this_cycle)
+          format {
+            type: 'number'
+            pattern: '#,###0.00'
+          }
+        },
+        VizFieldFull {
+          label: 'Limit'
+          ref: r(user_credit_status.effective_limit)
+          format {
+            type: 'number'
+            pattern: '#,###0'
+          }
+        },
+        VizFieldFull {
+          label: '% Used'
+          ref: r(user_credit_status.pct_used)
+          format {
+            type: 'number'
+            pattern: '#,###0.0%'
+          }
+          uname: 'credit_pct_used'
+        },
+        VizFieldFull {
+          label: 'Status'
+          ref: r(user_credit_status.status)
+          format {
+            type: 'text'
+          }
+        },
+        VizFieldFull {
+          label: 'Limit Set On'
+          ref: r(user_credit_status.limit_source)
+          format {
+            type: 'text'
+          }
+        }
+      ]
+      settings {
+        pagination_size: 100
+        show_row_number: false
+        sorts: [
+          SortSetting {
+            key: 'credit_pct_used'
+            direction: 'desc'
+          }
+        ]
+        conditional_formats: [
+          ConditionalFormat {
+            ref: r(user_credit_status.status)
+            format: SingleFormat {
+              condition {
+                operator: 'is'
+                value: 'Blocked'
+              }
+              text_color: '#B91C1C'
+              background_color: '#FEE2E2'
+            }
+          },
+          ConditionalFormat {
+            ref: r(user_credit_status.status)
+            format: SingleFormat {
+              condition {
+                operator: 'is'
+                value: 'Near limit'
+              }
+              text_color: '#B45309'
+              background_color: '#FEF3C7'
+            }
+          }
+        ]
+      }
+    }
+  }
+  block f_credit_used_at: FilterBlock {
+    label: 'Time range'
+    type: 'field'
+    source: FieldFilterSource {
+      dataset: staging2_credit_usage
+      field: r(user_daily_credit_usage.used_at)
+    }
+    default {
+      operator: 'last'
+      value: '30'
+      modifier: 'day'
+      options {
+        include_current_period: true
+      }
+    }
+  }
+  block v_credit_usage_by_user_over_time: VizBlock {
+    label: 'Credits Used by User over Time'
+    viz: PivotTable {
+      dataset: staging2_credit_usage
+      rows: [
+        VizFieldFull {
+          label: 'Name'
+          ref: r(user_daily_credit_usage.name)
+          format {
+            type: 'text'
+          }
+        },
+        VizFieldFull {
+          label: 'Email'
+          ref: r(user_daily_credit_usage.email)
+          format {
+            type: 'text'
+          }
+        }
+      ]
+      columns: [
+        VizFieldFull {
+          label: 'Date'
+          ref: r(user_daily_credit_usage.used_at)
+          transformation: 'datetrunc day'
+          format {
+            type: 'date'
+            pattern: 'LLL dd, yyyy'
+          }
+        }
+      ]
+      values: [
+        VizFieldFull {
+          label: 'Credits Used'
+          ref: r(user_daily_credit_usage.credits)
+          format {
+            type: 'number'
+            pattern: '#,###0.00'
+          }
+          uname: 'credit_daily_credits_used'
+        }
+      ]
+      settings {
+        wrap_header_text: true
+        pagination_size: 100
+        show_row_total: true
+        sorts: [
+          SortSetting {
+            key: 'credit_daily_credits_used'
+            direction: 'desc'
+          }
+        ]
+        row_limit: 100
+      }
+    }
+  }
+  block t_credit_usage_note: TextBlock {
+    content: @md ### About these numbers
+* Amounts are in **AI credits**, not dollars
+* **Current cycle** resets with the billing cycle and ignores the time range
+* **Limit**: the user's own limit, else their role's, else the workspace limit
+* **Near limit**: 80% or more of the limit used;;
+  }
   explicit_interactions: [
+    FilterInteraction {
+      from: 'f_credit_used_at'
+      to: [
+        'v_credit_usage_by_user_over_time'
+      ]
+      field: r(user_daily_credit_usage.used_at)
+    },
     FilterInteraction {
       from: 'f_llm_call_time'
       to: [
@@ -2070,6 +2300,44 @@ Dashboard orca_llm_cost_overview {
       }
       block f_user_id {
         position: pos(1300, 20, 280, 80)
+        layer: 1
+      }
+      default_zoom: 'fit_to_width'
+    }
+    tab tab_usage_limits: CanvasLayout {
+      label: 'Usage & Limits'
+      width: 1940
+      grid_size: 20
+      auto_expand_vertically: true
+      mobile {
+        mode: 'auto'
+      }
+      block kpi_credit_blocked_users {
+        position: pos(20, 20, 260, 100)
+        layer: 1
+      }
+      block kpi_credit_near_limit_users {
+        position: pos(300, 20, 260, 100)
+        layer: 1
+      }
+      block kpi_credit_total_usage {
+        position: pos(580, 20, 260, 100)
+        layer: 1
+      }
+      block t_credit_usage_note {
+        position: pos(1560, 20, 360, 160)
+        layer: 1
+      }
+      block v_credit_usage_vs_limit {
+        position: pos(20, 200, 1900, 520)
+        layer: 1
+      }
+      block f_credit_used_at {
+        position: pos(20, 740, 230, 70)
+        layer: 1
+      }
+      block v_credit_usage_by_user_over_time {
+        position: pos(20, 820, 1900, 700)
         layer: 1
       }
       default_zoom: 'fit_to_width'

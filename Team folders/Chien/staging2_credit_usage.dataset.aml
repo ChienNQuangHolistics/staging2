@@ -8,6 +8,8 @@ Dataset staging2_credit_usage {
     public_credit_balance_logs,
     public_credit_usage_totals,
     public_credit_limits,
+    user_credit_status,
+    user_daily_credit_usage,
   ]
 
   relationships: []
@@ -18,5 +20,19 @@ Dataset staging2_credit_usage {
     model public_credit_balance_logs { }
     model public_credit_usage_totals { }
     model public_credit_limits { }
+    model user_credit_status { }
+    model user_daily_credit_usage { }
+  }
+
+  permission tenant_status {
+    field: r(user_credit_status.tenant_id)
+    operator: 'matches_user_attribute'
+    value: 'tenant_id'
+  }
+
+  permission tenant_daily_usage {
+    field: r(user_daily_credit_usage.tenant_id)
+    operator: 'matches_user_attribute'
+    value: 'tenant_id'
   }
 }

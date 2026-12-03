@@ -1,0 +1,66 @@
+Model user_daily_credit_usage {
+  type: 'query'
+  label: 'User Daily Credit Usage'
+  description: 'AI credits deducted per user per day, with user name and email. Ledger rows without a user (before user_id was recorded) are excluded.'
+  data_source_name: 'staging2'
+
+  query: @sql
+    SELECT
+      l.tenant_id,
+      l.user_id,
+      u.name,
+      u.email,
+      l.created_at,
+      -(l.delta_free + l.delta_paid) AS credits
+    FROM public.credit_balance_logs l
+    JOIN public.credit_balances b
+      ON b.id = l.balance_id AND b.credit_type = 'ai'
+    JOIN public.users u
+      ON u.id = l.user_id
+    WHERE l.operation_type = 'deduct'
+      AND l.user_id IS NOT NULL;;
+
+  dimension tenant_id {
+    label: 'Tenant Id'
+    type: 'number'
+    hidden: true
+    definition: @sql {{ #SOURCE.tenant_id }};;
+  }
+
+  dimension user_id {
+    label: 'User Id'
+    type: 'number'
+    definition: @sql {{ #SOURCE.user_id }};;
+  }
+
+  dimension name {
+    label: 'Name'
+    type: 'text'
+    definition: @sql {{ #SOURCE.name }};;
+  }
+
+  dimension email {
+    label: 'Email'
+    type: 'text'
+    definition: @sql {{ #SOURCE.email }};;
+  }
+
+  dimension used_at {
+    label: 'Used At'
+    type: 'datetime'
+    definition: @sql {{ #SOURCE.created_at }};;
+  }
+
+  dimension credit_amount {
+    label: 'Credit Amount'
+    type: 'number'
+    hidden: true
+    definition: @sql {{ #SOURCE.credits }};;
+  }
+
+  measure credits {
+    label: 'Credits Used'
+    type: 'number'
+    definition: @aql sum(user_daily_credit_usage.credit_amount);;
+  }
+}

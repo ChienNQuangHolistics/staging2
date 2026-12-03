@@ -1,0 +1,128 @@
+Model user_credit_status {
+  type: 'query'
+  label: 'User Credit Status (current cycle)'
+  description: 'One row per non-public user: current-cycle AI credit usage and the effective limit (user > role > workspace). A NULL limit means no limit.'
+  data_source_name: 'staging2'
+
+  query: @sql
+    SELECT
+      u.tenant_id,
+      u.id AS user_id,
+      u.name,
+      u.email,
+      u.role,
+      COALESCE(t.amount, 0) AS usage_this_cycle,
+      CASE
+        WHEN ul.id IS NOT NULL THEN ul.amount
+        WHEN rl.id IS NOT NULL THEN rl.amount
+        ELSE wl.amount
+      END AS effective_limit,
+      CASE
+        WHEN ul.id IS NOT NULL THEN 'user'
+        WHEN rl.id IS NOT NULL THEN 'role'
+        WHEN wl.id IS NOT NULL THEN 'workspace'
+        ELSE 'none'
+      END AS limit_source
+    FROM public.users u
+    JOIN public.credit_balances b
+      ON b.tenant_id = u.tenant_id AND b.credit_type = 'ai'
+    LEFT JOIN public.credit_usage_totals t
+      ON t.balance_id = b.id AND t.user_id = u.id
+    LEFT JOIN public.credit_limits ul
+      ON ul.balance_id = b.id AND ul.scope = 'user' AND ul.scope_key = u.id::text
+    LEFT JOIN public.credit_limits rl
+      ON rl.balance_id = b.id AND rl.scope = 'role' AND rl.scope_key = u.role
+    LEFT JOIN public.credit_limits wl
+      ON wl.balance_id = b.id AND wl.scope = 'workspace'
+    WHERE u.deleted_at IS NULL
+      AND u.role NOT IN ('public', 'embed');;
+
+  dimension tenant_id {
+    label: 'Tenant Id'
+    type: 'number'
+    hidden: true
+    definition: @sql {{ #SOURCE.tenant_id }};;
+  }
+
+  dimension user_id {
+    label: 'User Id'
+    type: 'number'
+    definition: @sql {{ #SOURCE.user_id }};;
+  }
+
+  dimension name {
+    label: 'Name'
+    type: 'text'
+    definition: @sql {{ #SOURCE.name }};;
+  }
+
+  dimension email {
+    label: 'Email'
+    type: 'text'
+    definition: @sql {{ #SOURCE.email }};;
+  }
+
+  dimension role {
+    label: 'Role'
+    type: 'text'
+    definition: @sql {{ #SOURCE.role }};;
+  }
+
+  dimension usage_this_cycle {
+    label: 'Usage (current cycle)'
+    type: 'number'
+    definition: @sql {{ #SOURCE.usage_this_cycle }};;
+  }
+
+  dimension effective_limit {
+    label: 'Limit'
+    type: 'number'
+    definition: @sql {{ #SOURCE.effective_limit }};;
+  }
+
+  dimension limit_source {
+    label: 'Limit Source'
+    type: 'text'
+    definition: @sql {{ #SOURCE.limit_source }};;
+  }
+
+  dimension pct_used {
+    label: '% Used'
+    type: 'number'
+    definition: @sql
+      CASE WHEN {{ #SOURCE.effective_limit }} > 0
+        THEN {{ #SOURCE.usage_this_cycle }} / {{ #SOURCE.effective_limit }}
+      END;;
+  }
+
+  // 80% matches the app: the personal usage menu turns orange at 20% left
+  dimension status {
+    label: 'Status'
+    type: 'text'
+    definition: @sql
+      CASE
+        WHEN {{ #SOURCE.effective_limit }} IS NULL THEN 'No limit'
+        WHEN {{ #SOURCE.usage_this_cycle }} >= {{ #SOURCE.effective_limit }} THEN 'Blocked'
+        WHEN {{ #SOURCE.usage_this_cycle }} >= 0.8 * {{ #SOURCE.effective_limit }} THEN 'Near limit'
+        ELSE 'OK'
+      END;;
+  }
+
+  measure total_usage {
+    label: 'Total Usage (current cycle)'
+    type: 'number'
+    definition: @aql sum(user_credit_status.usage_this_cycle);;
+  }
+
+  measure blocked_users {
+    label: 'Blocked Users'
+    type: 'number'
+    definition: @aql count(user_credit_status.user_id) | where(user_credit_status.status is 'Blocked');;
+  }
+
+  measure near_limit_users {
+    label: 'Near-limit Users'
+    type: 'number'
+    definition: @aql count(user_credit_status.user_id) | where(user_credit_status.status is 'Near limit');;
+  }
+}
