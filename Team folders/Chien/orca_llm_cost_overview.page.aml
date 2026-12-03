@@ -1673,11 +1673,11 @@ Dashboard orca_llm_cost_overview {
     }
   }
   block f_credit_user_id: FilterBlock {
-    label: 'User ID'
+    label: 'User'
     type: 'field'
     source: FieldFilterSource {
       dataset: staging2_credit_usage
-      field: r(user_credit_status.user_id)
+      field: r(user_credit_status.email)
     }
     default {
       operator: 'is'
@@ -1770,14 +1770,14 @@ Dashboard orca_llm_cost_overview {
         'kpi_credit_total_usage',
         'v_credit_usage_vs_limit'
       ]
-      field: r(user_credit_status.user_id)
+      field: r(user_credit_status.email)
     },
     FilterInteraction {
       from: 'f_credit_user_id'
       to: [
         'v_credit_usage_by_user_over_time'
       ]
-      field: r(user_daily_credit_usage.user_id)
+      field: r(user_daily_credit_usage.email)
     },
     FilterInteraction {
       from: 'f_credit_period_grain'
