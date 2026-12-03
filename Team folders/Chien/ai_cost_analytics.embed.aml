@@ -1,0 +1,9 @@
+EmbedPortal ai_cost_analytics {
+  description: '',
+  objects: [
+    orca_llm_cost_overview
+  ]
+  required_permissions: [
+    orca_replica.permission.tenant_access
+  ],
+}

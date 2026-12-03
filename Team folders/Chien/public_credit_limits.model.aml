@@ -1,0 +1,52 @@
+Model public_credit_limits {
+  type: 'table'
+  label: 'Credit Limits'
+  description: ''
+  data_source_name: 'staging2'
+  dimension scope {
+    label: 'Scope'
+    type: 'text'
+    hidden: false
+    definition: @sql {{ #SOURCE.scope }};;
+  }
+  dimension scope_key {
+    label: 'Scope Key'
+    type: 'text'
+    hidden: false
+    definition: @sql {{ #SOURCE.scope_key }};;
+  }
+  dimension created_at {
+    label: 'Created At'
+    type: 'datetime'
+    hidden: false
+    definition: @sql {{ #SOURCE.created_at }};;
+  }
+  dimension updated_at {
+    label: 'Updated At'
+    type: 'datetime'
+    hidden: false
+    definition: @sql {{ #SOURCE.updated_at }};;
+  }
+  dimension id {
+    label: 'Id'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.id }};;
+    primary_key: true
+  }
+  dimension balance_id {
+    label: 'Balance Id'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.balance_id }};;
+  }
+  dimension amount {
+    label: 'Amount'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.amount }};;
+  }
+
+  owner: 'chien.nq@holistics.io'
+  table_name: '"public"."credit_limits"'
+}

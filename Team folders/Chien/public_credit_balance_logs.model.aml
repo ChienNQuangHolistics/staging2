@@ -1,0 +1,70 @@
+Model public_credit_balance_logs {
+  type: 'table'
+  label: 'Credit Balance Logs'
+  description: ''
+  data_source_name: 'staging2'
+  dimension tenant_id {
+    label: 'Tenant Id'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.tenant_id }};;
+  }
+  dimension balance_id {
+    label: 'Balance Id'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.balance_id }};;
+  }
+  dimension operation_type {
+    label: 'Operation Type'
+    type: 'text'
+    hidden: false
+    definition: @sql {{ #SOURCE.operation_type }};;
+  }
+  dimension idempotency_key {
+    label: 'Idempotency Key'
+    type: 'text'
+    hidden: false
+    definition: @sql {{ #SOURCE.idempotency_key }};;
+  }
+  dimension created_at {
+    label: 'Created At'
+    type: 'datetime'
+    hidden: false
+    definition: @sql {{ #SOURCE.created_at }};;
+  }
+  dimension id {
+    label: 'Id'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.id }};;
+    primary_key: true
+  }
+  dimension delta_free {
+    label: 'Delta Free'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.delta_free }};;
+  }
+  dimension delta_paid {
+    label: 'Delta Paid'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.delta_paid }};;
+  }
+  dimension data {
+    label: 'Data'
+    type: 'unknown'
+    hidden: false
+    definition: @sql {{ #SOURCE.data }};;
+  }
+  dimension user_id {
+    label: 'User Id'
+    type: 'number'
+    hidden: false
+    definition: @sql {{ #SOURCE.user_id }};;
+  }
+
+  owner: 'chien.nq@holistics.io'
+  table_name: '"public"."credit_balance_logs"'
+}
