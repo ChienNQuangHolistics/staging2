@@ -1,0 +1,46 @@
+Model llm_calls {
+  type: 'query'
+  label: 'LLM Calls'
+  data_source_name: 'orca'
+  models: [llm_calls_raw, chat_messages, user_chat_messages]
+
+  query: @sql
+    select distinct
+      {{ #c.id }} as call_id, {{ #c.message_id }} as message_id,
+      {{ #m.id }} as chat_message_id, {{ #m.request_id }} as message_request_id,
+      {{ #m.root_request_id }} as root_request_id, {{ #r.id }} as user_message_id,
+      {{ #c.provider }} as provider, {{ #c.model }} as model,
+      {{ #c.created_at }} as created_at, {{ #c.token_usage }} as token_usage,
+      {{ #c.pricing }} as pricing
+    from {{ #llm_calls_raw as c }}
+    inner join {{ #chat_messages as m }} on {{ #c.message_id }} = {{ #m.id }}
+    inner join {{ #user_chat_messages as r }} on {{ #m.root_request_id }} = {{ #r.root_request_id }};;
+
+  dimension call_id { label: 'Call ID' type: 'text' primary_key: true definition: @sql {{ #SOURCE.call_id }};; }
+  dimension message_id { label: 'Message ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.message_id }};; }
+  dimension chat_message_id { label: 'Chat Message ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.chat_message_id }};; }
+  dimension message_request_id { label: 'Message Request ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.message_request_id }};; }
+  dimension root_request_id { label: 'Root Request ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.root_request_id }};; }
+  dimension user_message_id { label: 'User Message ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.user_message_id }};; }
+  dimension provider { label: 'Provider' type: 'text' definition: @sql {{ #SOURCE.provider }};; }
+  dimension model { label: 'Model' type: 'text' definition: @sql {{ #SOURCE.model }};; }
+  dimension created_at { label: 'LLM Call Created At' type: 'datetime' definition: @sql {{ #SOURCE.created_at }};; }
+  dimension token_usage { label: 'Token Usage' type: 'json' hidden: true definition: @sql {{ #SOURCE.token_usage }};; }
+  dimension pricing { label: 'Pricing' type: 'json' hidden: true definition: @sql {{ #SOURCE.pricing }};; }
+  dimension cached_input_tokens { label: 'Cached Input Tokens (Raw)' type: 'number' hidden: true definition: @sql coalesce(({{ token_usage }} ->> 'cached_input_tokens')::numeric, 0);; }
+  dimension output_tokens { label: 'Output Tokens (Raw)' type: 'number' hidden: true definition: @sql coalesce(({{ token_usage }} ->> 'output_tokens')::numeric, 0);; }
+  dimension non_cached_input_tokens { label: 'Non-cached Input Tokens (Raw)' type: 'number' hidden: true definition: @sql coalesce(({{ token_usage }} ->> 'input_tokens')::numeric, 0);; }
+  dimension input_tokens { label: 'Input Tokens (Raw)' type: 'number' hidden: true definition: @sql {{ non_cached_input_tokens }} + {{ cached_input_tokens }};; }
+  dimension input_token_cost_amount { label: 'Input Token Cost Amount (Raw)' type: 'number' hidden: true definition: @sql {{ non_cached_input_tokens }} * coalesce(({{ pricing }} ->> 'input_tokens')::numeric, 0) / 1000000;; }
+  dimension cached_input_token_cost_amount { label: 'Cached Input Token Cost Amount (Raw)' type: 'number' hidden: true definition: @sql {{ cached_input_tokens }} * coalesce(({{ pricing }} ->> 'cached_input_tokens')::numeric, 0) / 1000000;; }
+  dimension output_token_cost_amount { label: 'Output Token Cost Amount (Raw)' type: 'number' hidden: true definition: @sql {{ output_tokens }} * coalesce(({{ pricing }} ->> 'output_tokens')::numeric, 0) / 1000000;; }
+
+  measure total_input_tokens { label: 'Input Tokens' type: 'number' definition: @aql sum(llm_calls.input_tokens);; format: '#,###0.00"A"' }
+  measure total_cached_input_tokens { label: 'Cached Input Tokens' type: 'number' definition: @aql sum(llm_calls.cached_input_tokens);; format: '#,###0.00"A"' }
+  measure total_output_tokens { label: 'Output Tokens' type: 'number' definition: @aql sum(llm_calls.output_tokens);; format: '#,###0.00"A"' }
+  measure total_token_count { label: 'Total Token Count' type: 'number' definition: @aql sum(llm_calls.non_cached_input_tokens) + sum(llm_calls.cached_input_tokens) * 0.1 + sum(llm_calls.output_tokens) * 5;; format: '#,###0.00"A"' }
+  measure input_token_cost { label: 'Input Token Cost' type: 'number' definition: @aql sum(llm_calls.input_token_cost_amount) * 1.15;; format: '[$$]#,##0.00' }
+  measure cached_input_token_cost { label: 'Cached Input Token Cost' type: 'number' definition: @aql sum(llm_calls.cached_input_token_cost_amount) * 1.15;; format: '[$$]#,##0.00' }
+  measure output_token_cost { label: 'Output Token Cost' type: 'number' definition: @aql sum(llm_calls.output_token_cost_amount) * 1.15;; format: '[$$]#,##0.00' }
+  measure total_token_cost { label: 'Total Token Cost' type: 'number' definition: @aql llm_calls.input_token_cost + llm_calls.cached_input_token_cost + llm_calls.output_token_cost;; format: '[$$]#,##0.00' }
+}

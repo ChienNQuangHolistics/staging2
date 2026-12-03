@@ -1,0 +1,14 @@
+Model llm_calls_raw {
+  type: 'table'
+  label: 'Raw LLM Calls'
+  data_source_name: 'orca'
+  table_name: '"public"."llm_calls"'
+
+  dimension id { label: 'Call ID' type: 'text' primary_key: true definition: @sql {{ #SOURCE.id }};; }
+  dimension message_id { label: 'Message ID' type: 'text' definition: @sql {{ #SOURCE.message_id }};; }
+  dimension provider { label: 'Provider' type: 'text' definition: @sql {{ #SOURCE.provider }};; }
+  dimension model { label: 'Model' type: 'text' definition: @sql {{ #SOURCE.model }};; }
+  dimension token_usage { label: 'Token Usage' type: 'json' definition: @sql {{ #SOURCE.token_usage }};; }
+  dimension pricing { label: 'Pricing' type: 'json' definition: @sql {{ #SOURCE.pricing }};; }
+  dimension created_at { label: 'LLM Call Created At' type: 'datetime' definition: @sql {{ #SOURCE.created_at }};; }
+}

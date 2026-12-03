@@ -1,0 +1,14 @@
+Model chat_messages {
+  type: 'table'
+  label: 'Chat Messages'
+  data_source_name: 'orca'
+  table_name: '"public"."chat_messages"'
+
+  dimension id { label: 'Message ID' type: 'text' primary_key: true definition: @sql {{ #SOURCE.id }};; }
+  dimension role { label: 'Role' type: 'text' definition: @sql {{ #SOURCE.role }};; }
+  dimension conversation_id { label: 'Conversation ID' type: 'text' definition: @sql {{ #SOURCE.conversation_id }};; }
+  dimension created_at { label: 'Created At' type: 'datetime' definition: @sql {{ #SOURCE.created_at }};; }
+  dimension request_id { label: 'Request ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.request_id }};; }
+  dimension root_request_id { label: 'Root Request ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.root_request_id }};; }
+  dimension metadata { label: 'Metadata' type: 'json' hidden: true definition: @sql {{ #SOURCE.metadata }};; }
+}

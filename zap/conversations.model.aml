@@ -1,0 +1,36 @@
+Model conversations {
+  type: 'table'
+  label: 'Conversations'
+  data_source_name: 'orca'
+  table_name: '"public"."conversations"'
+
+  dimension id { label: 'Conversation ID' type: 'text' primary_key: true definition: @sql {{ #SOURCE.id }};; }
+  dimension title {
+    label: 'Title'
+    type: 'text'
+    definition: @sql
+      case when array_length(regexp_split_to_array(trim({{ #SOURCE.title }}), '\\s+'), 1) > 20
+        then array_to_string((regexp_split_to_array(trim({{ #SOURCE.title }}), '\\s+'))[1:20], ' ') || '…'
+        else {{ #SOURCE.title }} end
+    ;;
+  }
+  dimension agent_name { label: 'Agent Name' type: 'text' definition: @sql {{ #SOURCE.agent_name }};; }
+  dimension origin {
+    label: 'Conversation Origin'
+    type: 'text'
+    definition: @sql
+      case
+        when {{ #SOURCE.origin }} = 'ui.generate_insight' then 'ui.generate_insight_for_chat'
+        when {{ #SOURCE.origin }} = 'unknown' and {{ #SOURCE.agent_name }} = 'verify_secret' then 'ui.verify_provider'
+        when {{ #SOURCE.origin }} = 'unknown' and {{ #SOURCE.agent_name }} like 'suga\\_%' then 'ui.generate_' || substring({{ #SOURCE.agent_name }} from 6)
+        when {{ #SOURCE.origin }} = 'unknown' and {{ #SOURCE.agent_name }} = 'wisdom' then 'ui.generate_insight_for_chat'
+        else {{ #SOURCE.origin }} end
+    ;;
+  }
+  dimension aml_env { label: 'AML Environment' type: 'text' hidden: true definition: @sql {{ #SOURCE.aml_env }};; }
+  dimension env { label: 'Environment' type: 'text' definition: @sql case when {{ aml_env }} = 'live' then 'Reporting' when {{ aml_env }} = 'aml_studio' then 'Development' else '(unknown)' end;; }
+  dimension tenant_id { label: 'Tenant ID' type: 'number' definition: @sql {{ #SOURCE.tenant_id }};; }
+  dimension user_id { label: 'User ID' type: 'number' definition: @sql {{ #SOURCE.user_id }};; }
+  dimension created_at { label: 'Created At' type: 'datetime' definition: @sql {{ #SOURCE.created_at }};; }
+  dimension updated_at { label: 'Updated At' type: 'datetime' definition: @sql {{ #SOURCE.updated_at }};; }
+}

@@ -1,0 +1,22 @@
+Dataset orca_replica {
+  __engine__: 'aql'
+  label: 'Orca Replica'
+  description: 'Governed LLM-call attribution and cost metrics for AI usage monitoring.'
+  data_source_name: 'orca'
+  models: [conversations, chat_messages, user_chat_messages, llm_calls_raw, llm_calls]
+  relationships: [
+    relationship(chat_messages.conversation_id > conversations.id, true),
+    relationship(user_chat_messages.conversation_id > conversations.id, true),
+    relationship(llm_calls.user_message_id > user_chat_messages.id, true),
+  ]
+  permission tenant_access {
+    field: r(conversations.tenant_id)
+    operator: 'matches_user_attribute'
+    value: 'tenant_id'
+  }
+  view {
+    model conversations { }
+    model user_chat_messages { }
+    model llm_calls { }
+  }
+}

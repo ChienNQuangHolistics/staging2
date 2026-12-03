@@ -1,0 +1,29 @@
+Model user_chat_messages {
+  type: 'query'
+  label: 'User Chat Messages'
+  data_source_name: 'orca'
+  models: [chat_messages]
+
+  query: @sql
+    select distinct on ({{ #chat_messages.root_request_id }})
+      {{ #chat_messages.id }} as id,
+      {{ #chat_messages.conversation_id }} as conversation_id,
+      {{ #chat_messages.request_id }} as request_id,
+      {{ #chat_messages.root_request_id }} as root_request_id,
+      {{ #chat_messages.created_at }} as created_at,
+      {{ #chat_messages.role }} as role,
+      {{ #chat_messages.metadata }} as metadata
+    from {{ #chat_messages }}
+    where {{ #chat_messages.role }} = 'user'
+      and {{ #chat_messages.root_request_id }} is not null
+    order by {{ #chat_messages.root_request_id }}, {{ #chat_messages.created_at }}, {{ #chat_messages.id }};;
+
+  dimension id { label: 'Message ID' type: 'text' primary_key: true definition: @sql {{ #SOURCE.id }};; }
+  dimension conversation_id { label: 'Conversation ID' type: 'text' definition: @sql {{ #SOURCE.conversation_id }};; }
+  dimension request_id { label: 'Turn ID' type: 'text' definition: @sql {{ #SOURCE.request_id }};; }
+  dimension root_request_id { label: 'Root Request ID' type: 'text' hidden: true definition: @sql {{ #SOURCE.root_request_id }};; }
+  dimension created_at { label: 'Message Timestamp' type: 'datetime' definition: @sql {{ #SOURCE.created_at }};; }
+  dimension role { label: 'Role' type: 'text' hidden: true definition: @sql {{ #SOURCE.role }};; }
+  dimension metadata { label: 'Metadata' type: 'json' hidden: true definition: @sql {{ #SOURCE.metadata }};; }
+  dimension foreground_context { label: 'Foreground Context' type: 'text' definition: @sql coalesce(case when {{ metadata }} ->> 'foreground_type' = 'none' then null else {{ metadata }} ->> 'foreground_type' end, '(others)');; }
+}

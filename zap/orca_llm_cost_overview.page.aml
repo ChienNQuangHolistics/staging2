@@ -1,0 +1,1252 @@
+Dashboard orca_llm_cost_overview {
+  title: 'AI Costs'
+  description: @md Monitor LLM token spend, call-attributed conversation activity, and the users and origins driving cost. All visuals use LLM call creation time for the selected reporting period.;;
+  theme: H.themes.classic
+  settings { timezone: 'Etc/UTC' autorun: true }
+
+  block f_llm_call_time: FilterBlock {
+    label: 'Time range'
+    type: 'field'
+    source: FieldFilterSource {
+      dataset: orca_replica
+      field: r(llm_calls.created_at)
+    }
+    default { operator: 'last' value: '4' modifier: 'week' options { include_current_period: true } }
+  }
+  block d_llm_call_date_grain: DateDrillBlock { label: 'Time grain' default: 'day' }
+  block f_environment: FilterBlock {
+    label: 'Environment'
+    type: 'field'
+    source: FieldFilterSource { dataset: orca_replica, field: r(conversations.env) }
+  }
+  block f_origin: FilterBlock {
+    label: 'Origin'
+    type: 'field'
+    source: FieldFilterSource { dataset: orca_replica, field: r(conversations.origin) }
+  }
+  block f_foreground_context: FilterBlock {
+    label: 'Foreground context'
+    type: 'field'
+    source: FieldFilterSource { dataset: orca_replica, field: r(user_chat_messages.foreground_context) }
+  }
+  block f_user_id: FilterBlock {
+    label: 'User ID'
+    type: 'field'
+    source: FieldFilterSource { dataset: orca_replica, field: r(conversations.user_id) }
+  }
+  block f_tenant_id: FilterBlock {
+    label: 'Tenant ID'
+    type: 'field'
+    source: FieldFilterSource { dataset: orca_replica, field: r(conversations.tenant_id) }
+    settings { hide_controls: true }
+  }
+
+  block t_cost_notes: TextBlock { content: @md ## Disclaimers
+- The cost already includes Holistics markup.
+- Showing data since **Sep 18th 2026**.;; }
+  block t_token_notes: TextBlock { content: @md ## Disclaimers
+- Showing data since **Sep 18th 2026**.
+- Token Count is a weighted total: Non-cached input tokens × 1 + Cached input tokens × 0.1 + Output tokens × 5.;; }
+
+  block k_chats: VizBlock {
+    label: 'Chats count'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation attributed_conversation_count { formula: @aql llm_calls | count_distinct(user_chat_messages.conversation_id);; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Chats count' ref: 'attributed_conversation_count' format { type: 'number' pattern: '#,###0' } }
+    }
+  }
+  block k_avg_turns: VizBlock {
+    label: 'Average Turns per Chat'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation average_turns { formula: @aql safe_divide(llm_calls | count_distinct(user_chat_messages.root_request_id), llm_calls | count_distinct(user_chat_messages.conversation_id));; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Average Turns per Chat' ref: 'average_turns' format { type: 'number' pattern: '#,###0.00' } }
+    }
+  }
+  block k_avg_cost_chat: VizBlock {
+    label: 'Average Cost per Chat'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation average_cost_per_chat { formula: @aql safe_divide(llm_calls.total_token_cost, llm_calls | count_distinct(user_chat_messages.conversation_id));; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Average Cost per Chat' ref: 'average_cost_per_chat' format { type: 'number' pattern: '[$$]#,##0.00' } }
+    }
+  }
+  block k_avg_cost_turn: VizBlock {
+    label: 'Average Cost per Turn'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation average_cost_per_turn { formula: @aql safe_divide(llm_calls.total_token_cost, llm_calls | count_distinct(user_chat_messages.root_request_id));; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Average Cost per Turn' ref: 'average_cost_per_turn' format { type: 'number' pattern: '[$$]#,##0.00' } }
+    }
+  }
+  block k_ai_users: VizBlock {
+    label: 'Users who used AI'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation ai_user_count { formula: @aql llm_calls | count_distinct(conversations.user_id);; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Users who used AI' ref: 'ai_user_count' format { type: 'number' pattern: '#,###0' } }
+    }
+  }
+  block k_avg_cost_user: VizBlock {
+    label: 'Average Cost per User'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation average_cost_per_user { formula: @aql safe_divide(llm_calls.total_token_cost, llm_calls | count_distinct(conversations.user_id));; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Average Cost per User' ref: 'average_cost_per_user' format { type: 'number' pattern: '[$$]#,##0.00' } }
+    }
+  }
+  block k_avg_tokens_chat: VizBlock {
+    label: 'Average Token Count per Chat'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation average_tokens_per_chat { formula: @aql safe_divide(llm_calls.total_token_count, llm_calls | count_distinct(user_chat_messages.conversation_id));; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Average Token Count per Chat' ref: 'average_tokens_per_chat' format { type: 'number' pattern: '#,###0.00' } }
+    }
+  }
+  block k_avg_tokens_turn: VizBlock {
+    label: 'Average Token Count per Turn'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation average_tokens_per_turn { formula: @aql safe_divide(llm_calls.total_token_count, llm_calls | count_distinct(user_chat_messages.root_request_id));; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Average Token Count per Turn' ref: 'average_tokens_per_turn' format { type: 'number' pattern: '#,###0.00' } }
+    }
+  }
+  block k_avg_tokens_user: VizBlock {
+    label: 'Average Token Count per User'
+    settings { hide_label: true }
+    viz: MetricKpi {
+      dataset: orca_replica
+      calculation average_tokens_per_user { formula: @aql safe_divide(llm_calls.total_token_count, llm_calls | count_distinct(conversations.user_id));; calc_type: 'measure' data_type: 'number' }
+      value: VizFieldFull { label: 'Average Token Count per User' ref: 'average_tokens_per_user' format { type: 'number' pattern: '#,###0.00' } }
+    }
+  }
+
+  block v_cost_trend: VizBlock { label: 'Total Token Cost over Time' viz: ColumnChart {
+  dataset: orca_replica
+  x_axis: VizFieldFull {
+    ref: r(llm_calls.created_at)
+    transformation: 'datetrunc day'
+    label: 'LLM Call Created Day'
+    format {
+      type: 'date'
+      pattern: 'LLL dd, yyyy'
+    }
+  }
+  y_axis {
+    series {
+      field: VizFieldFull {
+        ref: r(llm_calls.total_token_cost)
+        label: 'Total Token Cost'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+  }
+  settings {
+    sort: LineFamilySort {
+      type: 'xaxis'
+      direction: 'asc'
+    }
+  }
+} }
+  block v_cost_origin_trend: VizBlock { label: 'Total Token Cost by Origin over Time' viz: CombinationChart {
+  dataset: orca_replica
+  x_axis: VizFieldFull {
+    ref: r(llm_calls.created_at)
+    transformation: 'datetrunc day'
+    label: 'LLM Call Day'
+    format {
+      type: 'date'
+      pattern: 'LLL dd, yyyy'
+    }
+  }
+  legend: VizFieldFull {
+    ref: r(conversations.origin)
+    label: 'Conversation Origin'
+  }
+  y_axis {
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: r(llm_calls.total_token_cost)
+        label: 'Total Token Cost'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    settings {
+      stack_series_by: 'value'
+      show_total_in_tooltip: true
+    }
+  }
+  settings {
+    legend_label: 'bottom'
+    sort: LineFamilySort {
+      type: 'xaxis'
+      direction: 'asc'
+    }
+  }
+} }
+  block v_cost_origin_pivot: VizBlock { label: 'Total Token Cost by Origin over Time' viz: PivotTable {
+  dataset: orca_replica
+  rows: [
+    VizFieldFull {
+      ref: r(conversations.origin)
+      label: 'Conversation Origin'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(conversations.env)
+      label: 'Environment'
+      format {
+        type: 'text'
+      }
+    }
+  ]
+  columns: [
+    VizFieldFull {
+      ref: r(llm_calls.created_at)
+      label: 'LLM Call Day'
+      transformation: 'datetrunc day'
+      format {
+        type: 'date'
+        pattern: 'LLL dd, yyyy'
+      }
+    }
+  ]
+  values: [
+    VizFieldFull {
+      ref: r(llm_calls.total_token_cost)
+      label: 'Total Token Cost'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    }
+  ]
+  settings {
+    show_row_total: true
+    show_column_total: true
+    show_sub_total: false
+    pagination_size: 100
+    wrap_header_text: true
+    wrap_cell_text: false
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'conversations.origin'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'conversations.env'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'llm_calls.created_at'
+        direction: 'asc'
+      }
+    ]
+  }
+} }
+  block v_cost_context_pivot: VizBlock { label: 'Total Token Cost by Foreground Context over Time' viz: PivotTable {
+  dataset: orca_replica
+  rows: [
+    VizFieldFull {
+      ref: r(conversations.env)
+      label: 'Environment'
+      format {
+        type: 'text'
+      }
+      uname: 'conversations_env'
+    },
+    VizFieldFull {
+      ref: r(user_chat_messages.foreground_context)
+      label: 'Foreground Context'
+      format {
+        type: 'text'
+      }
+      uname: 'user_chat_messages_foreground_context'
+    }
+  ]
+  columns: [
+    VizFieldFull {
+      ref: r(llm_calls.created_at)
+      label: 'LLM Call Day'
+      transformation: 'datetrunc day'
+      format {
+        type: 'date'
+        pattern: 'LLL dd, yyyy'
+      }
+      uname: 'llm_call_day'
+    }
+  ]
+  values: [
+    VizFieldFull {
+      ref: r(llm_calls.total_token_cost)
+      label: 'Total Token Cost'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+      uname: 'llm_calls_total_token_cost'
+    }
+  ]
+  settings {
+    show_row_total: true
+    show_column_total: true
+    show_sub_total: false
+    pagination_size: 100
+    wrap_header_text: true
+    wrap_cell_text: false
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'conversations_env'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'user_chat_messages_foreground_context'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'llm_call_day'
+        direction: 'asc'
+      }
+    ]
+  }
+} }
+  block v_cost_token_types: VizBlock { label: 'Total Token Cost by Token Type over Time' viz: CombinationChart {
+  dataset: orca_replica
+
+  calculation input_token_cost {
+    label: 'Input Token Cost'
+    formula: @aql llm_calls.input_token_cost | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation cached_input_token_cost {
+    label: 'Cached Input Token Cost'
+    formula: @aql llm_calls.cached_input_token_cost | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation output_token_cost {
+    label: 'Output Token Cost'
+    formula: @aql llm_calls.output_token_cost | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+
+  x_axis: VizFieldFull {
+    ref: r(llm_calls.created_at)
+    label: 'LLM Call Day'
+    transformation: 'datetrunc day'
+    format {
+      type: 'date'
+      pattern: 'LLL dd, yyyy'
+    }
+  }
+
+  y_axis {
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: 'input_token_cost'
+        label: 'Input Token Cost'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: 'cached_input_token_cost'
+        label: 'Cached Input Token Cost'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: 'output_token_cost'
+        label: 'Output Token Cost'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    settings {
+      stack_series_by: 'value'
+      show_stack_total: true
+      show_total_in_tooltip: true
+    }
+  }
+
+  conditions: [
+    "input_token_cost > 0",
+  ]
+
+  settings {
+    x_axis_label: 'LLM Call Creation Date'
+    legend_label: 'top'
+    sort: LineFamilySort {
+      type: 'xaxis'
+      direction: 'asc'
+    }
+  }
+} }
+  block v_token_cost_detail: VizBlock {
+  label: 'Token and Cost Detail by Day'
+  viz: PivotTable {
+  dataset: orca_replica
+
+  calculation total_input_tokens_with_cost {
+    label: 'Input Tokens'
+    formula: @aql llm_calls.total_input_tokens | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation total_cached_input_tokens_with_cost {
+    label: 'Cached Input Tokens'
+    formula: @aql llm_calls.total_cached_input_tokens | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation total_output_tokens_with_cost {
+    label: 'Output Tokens'
+    formula: @aql llm_calls.total_output_tokens | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation input_token_cost_with_cost {
+    label: 'Input Token Cost'
+    formula: @aql llm_calls.input_token_cost | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation cached_input_token_cost_with_cost {
+    label: 'Cached Input Token Cost'
+    formula: @aql llm_calls.cached_input_token_cost | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation output_token_cost_with_cost {
+    label: 'Output Token Cost'
+    formula: @aql llm_calls.output_token_cost | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+  calculation total_token_cost_with_cost {
+    label: 'Total Token Cost'
+    formula: @aql llm_calls.total_token_cost | where(llm_calls.input_token_cost_amount > 0);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+
+  columns: [
+    VizFieldFull {
+      ref: r(llm_calls.created_at)
+      label: 'LLM Call Creation Day'
+      transformation: 'datetrunc day'
+      format {
+        type: 'date'
+        pattern: 'LLL dd, yyyy'
+      }
+      uname: 'llm_call_day'
+    },
+  ]
+  values: [
+    VizFieldFull {
+      ref: 'total_input_tokens_with_cost'
+      label: 'Input Tokens'
+      format {
+        type: 'number'
+        pattern: '#,###0.00'
+      }
+    },
+    VizFieldFull {
+      ref: 'total_cached_input_tokens_with_cost'
+      label: 'Cached Input Tokens'
+      format {
+        type: 'number'
+        pattern: '#,###0.00'
+      }
+    },
+    VizFieldFull {
+      ref: 'total_output_tokens_with_cost'
+      label: 'Output Tokens'
+      format {
+        type: 'number'
+        pattern: '#,###0.00'
+      }
+    },
+    VizFieldFull {
+      ref: 'input_token_cost_with_cost'
+      label: 'Input Token Cost'
+      format {
+        type: 'number'
+        pattern: '[$$]#,###0.00'
+      }
+    },
+    VizFieldFull {
+      ref: 'cached_input_token_cost_with_cost'
+      label: 'Cached Input Token Cost'
+      format {
+        type: 'number'
+        pattern: '[$$]#,###0.00'
+      }
+    },
+    VizFieldFull {
+      ref: 'output_token_cost_with_cost'
+      label: 'Output Token Cost'
+      format {
+        type: 'number'
+        pattern: '[$$]#,###0.00'
+      }
+    },
+    VizFieldFull {
+      ref: 'total_token_cost_with_cost'
+      label: 'Total Token Cost'
+      format {
+        type: 'number'
+        pattern: '[$$]#,###0.00'
+      }
+    },
+  ]
+
+  settings {
+    value_labels_position {
+      placement: 'rows'
+      order: 'first'
+    }
+    show_row_total: false
+    show_column_total: false
+    show_sub_total: false
+    pagination_size: 100
+    wrap_header_text: true
+    wrap_cell_text: false
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'llm_call_day'
+        direction: 'asc'
+      },
+    ]
+  }
+}
+}
+  block v_cost_user_pivot: VizBlock { label: 'Users by Total Token Cost over Time' viz: PivotTable {
+  dataset: orca_replica
+
+  calculation top_100_user_ids {
+    label: 'Top 100 User IDs'
+    formula: @aql top(100, conversations.user_id, by: llm_calls.total_token_cost, logic: 'dense');;
+    calc_type: 'measure'
+    data_type: 'json'
+  }
+
+  calculation row_total_token_cost {
+    label: 'Row Total Token Cost'
+    formula: @aql llm_calls.total_token_cost | exclude_grains(llm_calls.created_at);;
+    calc_type: 'measure'
+    data_type: 'number'
+  }
+
+  rows: [
+    VizFieldFull {
+      ref: r(conversations.user_id)
+      label: 'User ID'
+      uname: 'user_id'
+    }
+  ]
+
+  columns: [
+    VizFieldFull {
+      ref: r(llm_calls.created_at)
+      label: 'LLM Call Date'
+      transformation: 'datetrunc day'
+      format {
+        type: 'date'
+        pattern: 'LLL dd, yyyy'
+      }
+      uname: 'llm_call_date'
+    }
+  ]
+
+  values: [
+    VizFieldFull {
+      ref: r(llm_calls.total_token_cost)
+      label: 'Total Token Cost'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+      uname: 'total_token_cost'
+    },
+    VizFieldFull {
+      ref: 'row_total_token_cost'
+      label: 'Row Total Token Cost'
+      hidden: true
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+      uname: 'row_total_token_cost'
+    }
+  ]
+
+  conditions: [
+    "conversations.user_id in top_100_user_ids"
+  ]
+
+  settings {
+    show_row_total: true
+    show_column_total: false
+    show_sub_total: false
+    row_limit: 100
+    pagination_size: 100
+    wrap_header_text: true
+    wrap_cell_text: false
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'row_total_token_cost'
+        direction: 'desc'
+      },
+      KeyBasedSortSetting {
+        key: 'user_id'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'llm_call_date'
+        direction: 'asc'
+      }
+    ]
+  }
+} }
+  block v_cost_chat_detail: VizBlock { label: 'Cost by Chat' viz: DataTable {
+  dataset: orca_replica
+
+  calculation token_cost_for_filter {
+    label: 'Total Token Cost'
+    formula: @aql llm_calls.total_token_cost;;
+    calc_type: 'measure'
+    data_type: 'number'
+    format {
+      type: 'number'
+      pattern: 'inherited'
+    }
+  }
+
+  fields: [
+    VizFieldFull {
+      label: 'Chat ID'
+      ref: r(user_chat_messages.conversation_id)
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      label: 'Conversation Title'
+      ref: r(conversations.title)
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      label: 'Conversation Origin'
+      ref: r(conversations.origin)
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      label: 'Environment'
+      ref: r(conversations.env)
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      label: 'Turn ID'
+      ref: r(user_chat_messages.request_id)
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      label: 'Foreground Context'
+      ref: r(user_chat_messages.foreground_context)
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      label: 'User Message Timestamp'
+      ref: r(user_chat_messages.created_at)
+      format {
+        type: 'datetime'
+        pattern: 'LLL dd, yyyy'
+      }
+      uname: 'user_message_timestamp'
+    },
+    VizFieldFull {
+      label: 'Total Token Cost'
+      ref: 'token_cost_for_filter'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    }
+  ]
+
+  having_conditions: [
+    "token_cost_for_filter > 0"
+  ]
+
+  settings {
+    pagination_size: 100
+    show_row_number: true
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'user_message_timestamp'
+        direction: 'desc'
+      }
+    ]
+    row_limit: 5000
+    single_cell_display: 'normal'
+    wrap_header_text: true
+    wrap_cell_text: true
+  }
+} }
+
+  block v_token_trend: VizBlock { label: 'Total Token Count over Time' viz: ColumnChart {
+  dataset: orca_replica
+  x_axis: VizFieldFull {
+    ref: r(llm_calls.created_at)
+    transformation: 'datetrunc day'
+    format {
+      type: 'date'
+      pattern: 'LLL dd, yyyy'
+    }
+  }
+  y_axis {
+    series {
+      field: VizFieldFull {
+        ref: r(llm_calls.total_token_count)
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+  }
+  settings {
+    sort: LineFamilySort {
+      type: 'xaxis'
+      direction: 'asc'
+    }
+  }
+} }
+  block v_token_origin_trend: VizBlock { label: 'Total Token Count by Origin over Time' viz: CombinationChart {
+  dataset: orca_replica
+  x_axis: VizFieldFull {
+    ref: r(llm_calls.created_at)
+    label: 'LLM Call Day'
+    transformation: 'datetrunc day'
+    format {
+      type: 'date'
+      pattern: 'LLL dd, yyyy'
+    }
+  }
+  legend: VizFieldFull {
+    ref: r(conversations.origin)
+    label: 'Conversation Origin'
+  }
+  y_axis {
+    label: 'Weighted Token Count'
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: r(llm_calls.total_token_count)
+        label: 'Weighted Token Count'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    settings {
+      stack_series_by: 'value'
+      show_total_in_tooltip: true
+    }
+  }
+  settings {
+    x_axis_label: 'LLM Call Creation Date'
+    legend_label: 'bottom'
+    sort: LineFamilySort {
+      type: 'xaxis'
+      direction: 'asc'
+    }
+  }
+} }
+  block v_token_origin_pivot: VizBlock { label: 'Total Token Count by Origin over Time' viz: PivotTable {
+  dataset: orca_replica
+  rows: [
+    VizFieldFull {
+      ref: r(conversations.origin)
+      label: 'Conversation Origin'
+      format {
+        type: 'text'
+      }
+      uname: 'conversations_origin_1'
+    },
+    VizFieldFull {
+      ref: r(conversations.env)
+      label: 'Environment'
+      format {
+        type: 'text'
+      }
+      uname: 'conversations_env_1'
+    }
+  ]
+  columns: [
+    VizFieldFull {
+      ref: r(llm_calls.created_at)
+      label: 'LLM Call Day'
+      transformation: 'datetrunc day'
+      format {
+        type: 'date'
+        pattern: 'LLL dd, yyyy'
+      }
+      uname: 'datetrunc_day_created_at_1'
+    }
+  ]
+  values: [
+    VizFieldFull {
+      ref: r(llm_calls.total_token_count)
+      label: 'Total Weighted Token Count'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    }
+  ]
+  settings {
+    show_row_total: true
+    show_column_total: true
+    show_sub_total: false
+    pagination_size: 100
+    wrap_header_text: true
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'conversations_origin_1'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'conversations_env_1'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'datetrunc_day_created_at_1'
+        direction: 'asc'
+      }
+    ]
+  }
+} }
+  block v_token_context_pivot: VizBlock { label: 'Total Token Count by Foreground Context over Time' viz: PivotTable {
+  dataset: orca_replica
+  rows: [
+    VizFieldFull {
+      ref: r(conversations.env)
+      label: 'Environment'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(user_chat_messages.foreground_context)
+      label: 'Foreground Context'
+      format {
+        type: 'text'
+      }
+    }
+  ]
+  columns: [
+    VizFieldFull {
+      ref: r(llm_calls.created_at)
+      label: 'LLM Call Day'
+      transformation: 'datetrunc day'
+      format {
+        type: 'date'
+        pattern: 'LLL dd, yyyy'
+      }
+    }
+  ]
+  values: [
+    VizFieldFull {
+      ref: r(llm_calls.total_token_count)
+      label: 'Total Weighted Token Count'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    }
+  ]
+  settings {
+    show_row_total: true
+    show_column_total: true
+    show_sub_total: false
+    pagination_size: 100
+    wrap_header_text: true
+    wrap_cell_text: true
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'conversations.env'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'user_chat_messages.foreground_context'
+        direction: 'asc'
+      },
+      KeyBasedSortSetting {
+        key: 'llm_calls.created_at'
+        direction: 'asc'
+      }
+    ]
+  }
+} }
+  block v_token_user_pivot: VizBlock { label: 'Users by Total Token Count over Time' viz: PivotTable {
+  dataset: orca_replica
+  rows: [
+    VizFieldFull {
+      ref: r(conversations.user_id)
+      label: 'User ID'
+    }
+  ]
+  columns: [
+    VizFieldFull {
+      ref: r(llm_calls.created_at)
+      label: 'LLM Call Day'
+      transformation: 'datetrunc day'
+      format {
+        type: 'date'
+        pattern: 'LLL dd, yyyy'
+      }
+    }
+  ]
+  values: [
+    VizFieldFull {
+      ref: r(llm_calls.total_token_count)
+      label: 'Total Weighted Token Count'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    }
+  ]
+  settings {
+    show_row_total: true
+    show_column_total: false
+    show_sub_total: false
+    row_limit: 100
+    pagination_size: 100
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'llm_calls.total_token_count'
+        direction: 'desc'
+      }
+    ]
+    wrap_header_text: true
+  }
+} }
+  block v_token_types: VizBlock { label: 'Total Tokens by Token Type over Time' viz: CombinationChart {
+  dataset: orca_replica
+  x_axis: VizFieldFull {
+    ref: r(llm_calls.created_at)
+    label: 'LLM Call Day'
+    transformation: 'datetrunc day'
+    format {
+      type: 'date'
+      pattern: 'LLL dd, yyyy'
+    }
+  }
+  y_axis {
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: r(llm_calls.total_input_tokens)
+        label: 'Input Tokens'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: r(llm_calls.total_cached_input_tokens)
+        label: 'Cached Input Tokens'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    series {
+      mark_type: 'column'
+      field: VizFieldFull {
+        ref: r(llm_calls.total_output_tokens)
+        label: 'Output Tokens'
+        format {
+          type: 'number'
+          pattern: 'inherited'
+        }
+      }
+    }
+    settings {
+      stack_series_by: 'value'
+      show_total_in_tooltip: true
+    }
+  }
+  settings {
+    x_axis_label: 'LLM Call Day'
+    legend_label: 'bottom'
+    sort: LineFamilySort {
+      type: 'xaxis'
+      direction: 'asc'
+    }
+  }
+} }
+  block v_token_chat_detail: VizBlock { label: 'Token Count by Chat' viz: DataTable {
+  dataset: orca_replica
+  fields: [
+    VizFieldFull {
+      ref: r(conversations.id)
+      label: 'Chat ID'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(conversations.title)
+      label: 'Conversation Title'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(conversations.origin)
+      label: 'Conversation Origin'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(conversations.env)
+      label: 'Environment'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(user_chat_messages.request_id)
+      label: 'Turn ID'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(user_chat_messages.foreground_context)
+      label: 'Foreground Context'
+      format {
+        type: 'text'
+      }
+    },
+    VizFieldFull {
+      ref: r(user_chat_messages.created_at)
+      label: 'User Message Timestamp'
+      format {
+        type: 'datetime'
+      }
+      uname: 'user_message_timestamp'
+    },
+    VizFieldFull {
+      ref: r(llm_calls.total_input_tokens)
+      label: 'Input Tokens'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    },
+    VizFieldFull {
+      ref: r(llm_calls.total_cached_input_tokens)
+      label: 'Cached Input Tokens'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    },
+    VizFieldFull {
+      ref: r(llm_calls.total_output_tokens)
+      label: 'Output Tokens'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    },
+    VizFieldFull {
+      ref: r(llm_calls.total_token_count)
+      label: 'Total Weighted Token Count'
+      format {
+        type: 'number'
+        pattern: 'inherited'
+      }
+    }
+  ]
+  settings {
+    pagination_size: 100
+    show_row_number: true
+    row_limit: 5000
+    wrap_header_text: true
+    wrap_cell_text: true
+    sorts: [
+      KeyBasedSortSetting {
+        key: 'user_message_timestamp'
+        direction: 'desc'
+      }
+    ]
+  }
+} }
+
+  explicit_interactions: [
+    FilterInteraction { from: 'f_llm_call_time' to: ['k_chats', 'k_avg_turns', 'k_avg_cost_chat', 'k_avg_cost_turn', 'k_ai_users', 'k_avg_cost_user', 'k_avg_tokens_chat', 'k_avg_tokens_turn', 'k_avg_tokens_user', 'v_cost_trend', 'v_cost_origin_trend', 'v_cost_origin_pivot', 'v_cost_context_pivot', 'v_cost_token_types', 'v_token_cost_detail', 'v_cost_user_pivot', 'v_cost_chat_detail', 'v_token_trend', 'v_token_origin_trend', 'v_token_origin_pivot', 'v_token_context_pivot', 'v_token_types', 'v_token_user_pivot', 'v_token_chat_detail'] field: r(llm_calls.created_at) },
+    FilterInteraction { from: 'f_environment' to: ['k_chats', 'k_avg_turns', 'k_avg_cost_chat', 'k_avg_cost_turn', 'k_ai_users', 'k_avg_cost_user', 'k_avg_tokens_chat', 'k_avg_tokens_turn', 'k_avg_tokens_user', 'v_cost_trend', 'v_cost_origin_trend', 'v_cost_origin_pivot', 'v_cost_context_pivot', 'v_cost_token_types', 'v_token_cost_detail', 'v_cost_user_pivot', 'v_cost_chat_detail', 'v_token_trend', 'v_token_origin_trend', 'v_token_origin_pivot', 'v_token_context_pivot', 'v_token_types', 'v_token_user_pivot', 'v_token_chat_detail'] field: r(conversations.env) },
+    FilterInteraction { from: 'f_origin' to: ['k_chats', 'k_avg_turns', 'k_avg_cost_chat', 'k_avg_cost_turn', 'k_ai_users', 'k_avg_cost_user', 'k_avg_tokens_chat', 'k_avg_tokens_turn', 'k_avg_tokens_user', 'v_cost_trend', 'v_cost_origin_trend', 'v_cost_origin_pivot', 'v_cost_context_pivot', 'v_cost_token_types', 'v_token_cost_detail', 'v_cost_user_pivot', 'v_cost_chat_detail', 'v_token_trend', 'v_token_origin_trend', 'v_token_origin_pivot', 'v_token_context_pivot', 'v_token_types', 'v_token_user_pivot', 'v_token_chat_detail'] field: r(conversations.origin) },
+    FilterInteraction { from: 'f_foreground_context' to: ['k_chats', 'k_avg_turns', 'k_avg_cost_chat', 'k_avg_cost_turn', 'k_ai_users', 'k_avg_cost_user', 'k_avg_tokens_chat', 'k_avg_tokens_turn', 'k_avg_tokens_user', 'v_cost_trend', 'v_cost_origin_trend', 'v_cost_origin_pivot', 'v_cost_context_pivot', 'v_cost_token_types', 'v_token_cost_detail', 'v_cost_user_pivot', 'v_cost_chat_detail', 'v_token_trend', 'v_token_origin_trend', 'v_token_origin_pivot', 'v_token_context_pivot', 'v_token_types', 'v_token_user_pivot', 'v_token_chat_detail'] field: r(user_chat_messages.foreground_context) },
+    FilterInteraction { from: 'f_user_id' to: ['k_chats', 'k_avg_turns', 'k_avg_cost_chat', 'k_avg_cost_turn', 'k_ai_users', 'k_avg_cost_user', 'k_avg_tokens_chat', 'k_avg_tokens_turn', 'k_avg_tokens_user', 'v_cost_trend', 'v_cost_origin_trend', 'v_cost_origin_pivot', 'v_cost_context_pivot', 'v_cost_token_types', 'v_token_cost_detail', 'v_cost_user_pivot', 'v_cost_chat_detail', 'v_token_trend', 'v_token_origin_trend', 'v_token_origin_pivot', 'v_token_context_pivot', 'v_token_types', 'v_token_user_pivot', 'v_token_chat_detail'] field: r(conversations.user_id) },
+    FilterInteraction { from: 'f_tenant_id' to: ['k_chats', 'k_avg_turns', 'k_avg_cost_chat', 'k_avg_cost_turn', 'k_ai_users', 'k_avg_cost_user', 'k_avg_tokens_chat', 'k_avg_tokens_turn', 'k_avg_tokens_user', 'v_cost_trend', 'v_cost_origin_trend', 'v_cost_origin_pivot', 'v_cost_context_pivot', 'v_cost_token_types', 'v_token_cost_detail', 'v_cost_user_pivot', 'v_cost_chat_detail', 'v_token_trend', 'v_token_origin_trend', 'v_token_origin_pivot', 'v_token_context_pivot', 'v_token_types', 'v_token_user_pivot', 'v_token_chat_detail'] field: r(conversations.tenant_id) },
+    DateDrillInteraction { from: 'd_llm_call_date_grain' to: ['v_cost_trend', 'v_cost_origin_trend', 'v_cost_origin_pivot', 'v_cost_context_pivot', 'v_cost_token_types', 'v_token_cost_detail', 'v_cost_user_pivot', 'v_token_trend', 'v_token_origin_trend', 'v_token_origin_pivot', 'v_token_context_pivot', 'v_token_types', 'v_token_user_pivot'] field: r(llm_calls.created_at) },
+  ]
+
+  view: TabLayout {
+    tab cost_overview: CanvasLayout {
+      label: 'Cost Overview' width: 1220 height: 2100 grid_size: 20 auto_expand_vertically: true
+      block f_llm_call_time { position: pos(20, 20, 180, 100) layer: 1 }
+      block d_llm_call_date_grain { position: pos(220, 20, 180, 100) layer: 1 }
+      block f_environment { position: pos(420, 20, 180, 100) layer: 1 }
+      block f_origin { position: pos(620, 20, 180, 100) layer: 1 }
+      block f_foreground_context { position: pos(820, 20, 180, 100) layer: 1 }
+      block f_user_id { position: pos(1020, 20, 180, 100) layer: 1 }
+      block k_chats { position: pos(20, 140, 280, 120) layer: 1 }
+      block k_avg_turns { position: pos(320, 140, 280, 120) layer: 1 }
+      block k_avg_cost_chat { position: pos(620, 140, 280, 120) layer: 1 }
+      block k_avg_cost_turn { position: pos(920, 140, 280, 120) layer: 1 }
+      block t_cost_notes { position: pos(920, 280, 280, 140) layer: 1 }
+      block v_cost_trend { position: pos(20, 280, 880, 360) layer: 1 }
+      block v_cost_origin_trend { position: pos(20, 660, 1180, 360) layer: 1 }
+      block v_cost_origin_pivot { position: pos(20, 1040, 580, 360) layer: 1 }
+      block v_cost_context_pivot { position: pos(620, 1040, 580, 360) layer: 1 }
+      block v_cost_token_types { position: pos(20, 1420, 1180, 360) layer: 1 }
+      block v_token_cost_detail { position: pos(20, 1800, 1180, 360) layer: 1 }
+      mobile { mode: 'auto' }
+    }
+    tab cost_user: CanvasLayout {
+      label: 'Cost by User' width: 1220 height: 800 grid_size: 20 auto_expand_vertically: true
+      block f_llm_call_time { position: pos(20, 20, 180, 100) layer: 1 }
+      block d_llm_call_date_grain { position: pos(220, 20, 180, 100) layer: 1 }
+      block f_environment { position: pos(420, 20, 180, 100) layer: 1 }
+      block f_origin { position: pos(620, 20, 180, 100) layer: 1 }
+      block f_foreground_context { position: pos(820, 20, 180, 100) layer: 1 }
+      block f_user_id { position: pos(1020, 20, 180, 100) layer: 1 }
+      block k_ai_users { position: pos(20, 140, 280, 120) layer: 1 }
+      block k_avg_cost_user { position: pos(320, 140, 280, 120) layer: 1 }
+      block t_cost_notes { position: pos(920, 140, 280, 120) layer: 1 }
+      block v_cost_user_pivot { position: pos(20, 280, 1180, 500) layer: 1 }
+      mobile { mode: 'auto' }
+    }
+    tab cost_chat: CanvasLayout {
+      label: 'Cost by Chat' width: 1220 height: 900 grid_size: 20 auto_expand_vertically: true
+      block f_llm_call_time { position: pos(20, 20, 180, 100) layer: 1 }
+      block d_llm_call_date_grain { position: pos(220, 20, 180, 100) layer: 1 }
+      block f_environment { position: pos(420, 20, 180, 100) layer: 1 }
+      block f_origin { position: pos(620, 20, 180, 100) layer: 1 }
+      block f_foreground_context { position: pos(820, 20, 180, 100) layer: 1 }
+      block f_user_id { position: pos(1020, 20, 180, 100) layer: 1 }
+      block k_chats { position: pos(20, 140, 280, 120) layer: 1 }
+      block k_avg_turns { position: pos(320, 140, 280, 120) layer: 1 }
+      block k_avg_cost_chat { position: pos(620, 140, 280, 120) layer: 1 }
+      block k_avg_cost_turn { position: pos(920, 140, 280, 120) layer: 1 }
+      block v_cost_chat_detail { position: pos(20, 280, 1180, 600) layer: 1 }
+      mobile { mode: 'auto' }
+    }
+    tab token_overview: CanvasLayout {
+      label: 'Token Count Overview' width: 1220 height: 2100 grid_size: 20 auto_expand_vertically: true
+      block f_llm_call_time { position: pos(20, 20, 180, 100) layer: 1 }
+      block d_llm_call_date_grain { position: pos(220, 20, 180, 100) layer: 1 }
+      block f_environment { position: pos(420, 20, 180, 100) layer: 1 }
+      block f_origin { position: pos(620, 20, 180, 100) layer: 1 }
+      block f_foreground_context { position: pos(820, 20, 180, 100) layer: 1 }
+      block f_user_id { position: pos(1020, 20, 180, 100) layer: 1 }
+      block k_chats { position: pos(20, 140, 280, 120) layer: 1 }
+      block k_avg_turns { position: pos(320, 140, 280, 120) layer: 1 }
+      block k_avg_tokens_chat { position: pos(620, 140, 280, 120) layer: 1 }
+      block k_avg_tokens_turn { position: pos(920, 140, 280, 120) layer: 1 }
+      block t_token_notes { position: pos(920, 280, 280, 140) layer: 1 }
+      block v_token_trend { position: pos(20, 280, 880, 360) layer: 1 }
+      block v_token_origin_trend { position: pos(20, 660, 1180, 360) layer: 1 }
+      block v_token_origin_pivot { position: pos(20, 1040, 580, 360) layer: 1 }
+      block v_token_context_pivot { position: pos(620, 1040, 580, 360) layer: 1 }
+      block v_token_types { position: pos(20, 1420, 1180, 360) layer: 1 }
+      block v_token_cost_detail { position: pos(20, 1800, 1180, 360) layer: 1 }
+      mobile { mode: 'auto' }
+    }
+    tab token_user: CanvasLayout {
+      label: 'Token Count by User' width: 1220 height: 800 grid_size: 20 auto_expand_vertically: true
+      block f_llm_call_time { position: pos(20, 20, 180, 100) layer: 1 }
+      block d_llm_call_date_grain { position: pos(220, 20, 180, 100) layer: 1 }
+      block f_environment { position: pos(420, 20, 180, 100) layer: 1 }
+      block f_origin { position: pos(620, 20, 180, 100) layer: 1 }
+      block f_foreground_context { position: pos(820, 20, 180, 100) layer: 1 }
+      block f_user_id { position: pos(1020, 20, 180, 100) layer: 1 }
+      block k_ai_users { position: pos(20, 140, 280, 120) layer: 1 }
+      block k_avg_tokens_user { position: pos(320, 140, 280, 120) layer: 1 }
+      block t_token_notes { position: pos(920, 140, 280, 120) layer: 1 }
+      block v_token_user_pivot { position: pos(20, 280, 1180, 500) layer: 1 }
+      mobile { mode: 'auto' }
+    }
+    tab token_chat: CanvasLayout {
+      label: 'Token Count by Chat' width: 1220 height: 900 grid_size: 20 auto_expand_vertically: true
+      block f_llm_call_time { position: pos(20, 20, 180, 100) layer: 1 }
+      block d_llm_call_date_grain { position: pos(220, 20, 180, 100) layer: 1 }
+      block f_environment { position: pos(420, 20, 180, 100) layer: 1 }
+      block f_origin { position: pos(620, 20, 180, 100) layer: 1 }
+      block f_foreground_context { position: pos(820, 20, 180, 100) layer: 1 }
+      block f_user_id { position: pos(1020, 20, 180, 100) layer: 1 }
+      block k_chats { position: pos(20, 140, 280, 120) layer: 1 }
+      block k_avg_turns { position: pos(320, 140, 280, 120) layer: 1 }
+      block k_avg_tokens_chat { position: pos(620, 140, 280, 120) layer: 1 }
+      block k_avg_tokens_turn { position: pos(920, 140, 280, 120) layer: 1 }
+      block v_token_chat_detail { position: pos(20, 280, 1180, 600) layer: 1 }
+      mobile { mode: 'auto' }
+    }
+  }
+}
