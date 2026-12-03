@@ -1672,6 +1672,18 @@ Dashboard orca_llm_cost_overview {
       }
     }
   }
+  block f_credit_user_id: FilterBlock {
+    label: 'User ID'
+    type: 'field'
+    source: FieldFilterSource {
+      dataset: staging2_credit_usage
+      field: r(user_credit_status.user_id)
+    }
+    default {
+      operator: 'is'
+      value: '$H_NIL$'
+    }
+  }
   block f_credit_period_grain: FilterBlock {
     label: 'Group by'
     type: 'field'
@@ -1750,6 +1762,23 @@ Dashboard orca_llm_cost_overview {
 * **AI access**: *Near limit* at 80% of the limit; *Limit reached* means AI is paused until the cycle resets;;
   }
   explicit_interactions: [
+    FilterInteraction {
+      from: 'f_credit_user_id'
+      to: [
+        'kpi_credit_blocked_users',
+        'kpi_credit_near_limit_users',
+        'kpi_credit_total_usage',
+        'v_credit_usage_vs_limit'
+      ]
+      field: r(user_credit_status.user_id)
+    },
+    FilterInteraction {
+      from: 'f_credit_user_id'
+      to: [
+        'v_credit_usage_by_user_over_time'
+      ]
+      field: r(user_daily_credit_usage.user_id)
+    },
     FilterInteraction {
       from: 'f_credit_period_grain'
       to: [
@@ -2343,6 +2372,10 @@ Dashboard orca_llm_cost_overview {
       }
       block kpi_credit_total_usage {
         position: pos(580, 20, 260, 100)
+        layer: 1
+      }
+      block f_credit_user_id {
+        position: pos(860, 20, 280, 80)
         layer: 1
       }
       block t_credit_usage_note {
