@@ -1613,7 +1613,7 @@ Dashboard orca_llm_cost_overview {
           }
         },
         VizFieldFull {
-          label: 'Limit From'
+          label: 'Limit Comes From'
           ref: r(user_credit_status.limit_source)
           format {
             type: 'text'

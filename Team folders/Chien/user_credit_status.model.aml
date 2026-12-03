@@ -86,7 +86,7 @@ Model user_credit_status {
   }
 
   dimension limit_source {
-    label: 'Limit From'
+    label: 'Limit Comes From'
     type: 'text'
     definition: @sql {{ #SOURCE.limit_source }};;
   }
