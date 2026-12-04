@@ -74,7 +74,7 @@ Model user_daily_credit_usage {
   }
 
   param period_grain {
-    label: 'Group by'
+    label: 'Time grain'
     type: 'text'
     allowed_values: ['Day', 'Week', 'Month', 'Cycle']
   }

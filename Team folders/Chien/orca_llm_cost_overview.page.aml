@@ -1700,7 +1700,7 @@ Dashboard orca_llm_cost_overview {
     }
   }
   block f_credit_period_grain: FilterBlock {
-    label: 'Group by'
+    label: 'Time grain'
     type: 'field'
     source: FieldFilterSource {
       dataset: staging2_credit_usage
