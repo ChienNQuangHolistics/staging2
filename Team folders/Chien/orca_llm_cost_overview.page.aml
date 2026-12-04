@@ -1513,7 +1513,7 @@ Dashboard orca_llm_cost_overview {
 * **Token Token Count** is a _weighted_ total: `Non-cached input tokens * 1` + `Cached input tokens * 0.1` + `Output tokens * 5`;;
   }
   block kpi_credit_blocked_users: VizBlock {
-    label: 'Users at limit (current cycle)'
+    label: 'Users at limit'
     viz: MetricKpi {
       dataset: staging2_credit_usage
       value: VizFieldFull {
@@ -1527,7 +1527,7 @@ Dashboard orca_llm_cost_overview {
     }
   }
   block kpi_credit_near_limit_users: VizBlock {
-    label: 'Near-limit users (current cycle)'
+    label: 'Near-limit users'
     viz: MetricKpi {
       dataset: staging2_credit_usage
       value: VizFieldFull {
@@ -1541,12 +1541,12 @@ Dashboard orca_llm_cost_overview {
     }
   }
   block kpi_credit_total_usage: VizBlock {
-    label: 'Credits used (current cycle)'
+    label: 'Avg credits per active user'
     viz: MetricKpi {
       dataset: staging2_credit_usage
       value: VizFieldFull {
         label: ' '
-        ref: r(user_credit_status.total_usage)
+        ref: r(user_credit_status.avg_usage_per_active_user)
         format {
           type: 'number'
           pattern: '#,###0.00'
@@ -1555,7 +1555,7 @@ Dashboard orca_llm_cost_overview {
     }
   }
   block v_credit_usage_vs_limit: VizBlock {
-    label: 'Current Cycle: Credit Usage vs Limit by User'
+    label: 'Credit Usage vs Limit by User'
     viz: DataTable {
       dataset: staging2_credit_usage
       fields: [
@@ -1672,6 +1672,21 @@ Dashboard orca_llm_cost_overview {
       }
     }
   }
+  block f_credit_cycle: FilterBlock {
+    label: 'Cycle'
+    type: 'field'
+    source: FieldFilterSource {
+      dataset: staging2_credit_usage
+      field: r(user_credit_status.cycle)
+    }
+    default {
+      operator: 'is'
+      value: 'Current cycle'
+    }
+    settings {
+      input_type: 'single'
+    }
+  }
   block f_credit_user_id: FilterBlock {
     label: 'User'
     type: 'field'
@@ -1757,17 +1772,22 @@ Dashboard orca_llm_cost_overview {
   block t_credit_usage_note: TextBlock {
     content: @md ### About these numbers
 * Amounts are in **AI credits**, not dollars
-* **Current cycle** resets with the billing cycle and ignores the time range
-* **Limit**: the user's own limit, else their role's, else the workspace limit
-* **AI access**: *Near limit* at 80% of the limit; *Limit reached* means AI is paused until the cycle resets;;
-  }
-  block t_dcvj: TextBlock {
-    content: @md Add a filter for cycle here;;
-  }
-  block t_jom0: TextBlock {
-    content: @md <- Display average credits user per user instead. The sum doesn't add value here. The sum can be viewed in other "Cost" dashboards already. The average gives the admin an idea how much they should set for their users overtime.;;
+* **Cycle**: from one credit reset to the next. The top section ignores the time range
+* **Avg credits per active user**: average of the users who used AI in the cycle
+* **Limit**: the user's own limit, else their role's, else the workspace limit. Past cycles are compared with today's limits
+* **AI access**: *Near limit* at 80% of the limit; *Limit reached* means AI is paused until the cycle resets. Shown for the current cycle only;;
   }
   explicit_interactions: [
+    FilterInteraction {
+      from: 'f_credit_cycle'
+      to: [
+        'kpi_credit_blocked_users',
+        'kpi_credit_near_limit_users',
+        'kpi_credit_total_usage',
+        'v_credit_usage_vs_limit'
+      ]
+      field: r(user_credit_status.cycle)
+    },
     FilterInteraction {
       from: 'f_credit_user_id'
       to: [
@@ -2287,12 +2307,8 @@ Dashboard orca_llm_cost_overview {
         position: pos(20, 940, 1900, 700)
         layer: 1
       }
-      block t_dcvj {
-        position: pos(20, 40, 220, 60)
-        layer: 1
-      }
-      block t_jom0 {
-        position: pos(880, 140, 360, 120)
+      block f_credit_cycle {
+        position: pos(20, 20, 260, 80)
         layer: 1
       }
       mobile {

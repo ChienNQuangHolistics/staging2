@@ -1,17 +1,62 @@
 Model user_credit_status {
   type: 'query'
-  label: 'User Credit Status (current cycle)'
-  description: 'One row per non-public user: current-cycle AI credit usage and the effective limit (user > role > workspace). A NULL limit means no limit.'
+  label: 'User Credit Status by Cycle'
+  description: 'One row per non-public user per credit cycle: AI credit usage and the effective limit (user > role > workspace). A NULL limit means no limit. Limits are today\'s values: past limits are not recorded.'
   data_source_name: 'staging2'
 
+  // The current cycle reads credit_usage_totals, which is what the app enforces limits against.
+  // Past cycles sum deduct logs between two resets, ordered by id like Credit::BalanceService.
   query: @sql
+    WITH cycle_starts AS (
+      SELECT b.id AS balance_id, b.tenant_id, 0 AS start_log_id, b.created_at AS started_at
+      FROM public.credit_balances b
+      WHERE b.credit_type = 'ai'
+      UNION ALL
+      SELECT b.id, b.tenant_id, l.id, l.created_at
+      FROM public.credit_balance_logs l
+      JOIN public.credit_balances b
+        ON b.id = l.balance_id AND b.credit_type = 'ai'
+      WHERE l.operation_type = 'reset'
+    ),
+    cycles AS (
+      SELECT
+        balance_id,
+        tenant_id,
+        start_log_id,
+        started_at,
+        LEAD(start_log_id) OVER w AS end_log_id,
+        LEAD(started_at) OVER w AS ended_at
+      FROM cycle_starts
+      WINDOW w AS (PARTITION BY balance_id ORDER BY start_log_id)
+    ),
+    past_usage AS (
+      SELECT c.balance_id, c.start_log_id, l.user_id, SUM(-(l.delta_free + l.delta_paid)) AS amount
+      FROM cycles c
+      JOIN public.credit_balance_logs l
+        ON l.balance_id = c.balance_id
+        AND l.id > c.start_log_id
+        AND l.id < c.end_log_id
+      WHERE c.end_log_id IS NOT NULL
+        AND l.operation_type = 'deduct'
+        AND l.user_id IS NOT NULL
+      GROUP BY c.balance_id, c.start_log_id, l.user_id
+    )
     SELECT
       u.tenant_id,
       u.id AS user_id,
       u.name,
       u.email,
       u.role,
-      COALESCE(t.amount, 0) AS usage_this_cycle,
+      c.end_log_id IS NULL AS is_current_cycle,
+      CASE
+        WHEN c.end_log_id IS NULL THEN 'Current cycle'
+        ELSE TO_CHAR(c.started_at, 'Mon FMDD, YYYY') || ' - ' || TO_CHAR(c.ended_at, 'Mon FMDD, YYYY')
+      END AS cycle,
+      c.started_at AS cycle_start,
+      CASE
+        WHEN c.end_log_id IS NULL THEN COALESCE(t.amount, 0)
+        ELSE COALESCE(pu.amount, 0)
+      END AS usage,
       CASE
         WHEN ul.id IS NOT NULL THEN ul.amount
         WHEN rl.id IS NOT NULL THEN rl.amount
@@ -28,19 +73,22 @@ Model user_credit_status {
         WHEN wl.id IS NOT NULL THEN 'Workspace default'
         ELSE 'Not set'
       END AS limit_source
-    FROM public.users u
-    JOIN public.credit_balances b
-      ON b.tenant_id = u.tenant_id AND b.credit_type = 'ai'
+    FROM cycles c
+    JOIN public.users u
+      ON u.tenant_id = c.tenant_id
+      AND (c.ended_at IS NULL OR u.created_at < c.ended_at)
     LEFT JOIN public.credit_usage_totals t
-      ON t.balance_id = b.id AND t.user_id = u.id
+      ON c.end_log_id IS NULL AND t.balance_id = c.balance_id AND t.user_id = u.id
+    LEFT JOIN past_usage pu
+      ON pu.balance_id = c.balance_id AND pu.start_log_id = c.start_log_id AND pu.user_id = u.id
     LEFT JOIN public.credit_limits ul
-      ON ul.balance_id = b.id AND ul.scope = 'user' AND ul.scope_key = u.id::text
+      ON ul.balance_id = c.balance_id AND ul.scope = 'user' AND ul.scope_key = u.id::text
     LEFT JOIN public.credit_limits rl
-      ON rl.balance_id = b.id AND rl.scope = 'role' AND rl.scope_key = u.role
+      ON rl.balance_id = c.balance_id AND rl.scope = 'role' AND rl.scope_key = u.role
     LEFT JOIN public.credit_limits wl
-      ON wl.balance_id = b.id AND wl.scope = 'workspace'
-    WHERE u.deleted_at IS NULL
-      AND u.role NOT IN ('public', 'embed');;
+      ON wl.balance_id = c.balance_id AND wl.scope = 'workspace'
+    WHERE u.role NOT IN ('public', 'embed')
+      AND (u.deleted_at IS NULL OR COALESCE(t.amount, pu.amount, 0) > 0);;
 
   dimension tenant_id {
     label: 'Tenant Id'
@@ -73,10 +121,24 @@ Model user_credit_status {
     definition: @sql {{ #SOURCE.role }};;
   }
 
+  dimension cycle {
+    label: 'Cycle'
+    type: 'text'
+    description: 'Current cycle, or the start and end dates of a past one. A cycle runs from one credit reset to the next.'
+    definition: @sql {{ #SOURCE.cycle }};;
+  }
+
+  dimension cycle_start {
+    label: 'Cycle Start'
+    type: 'datetime'
+    hidden: true
+    definition: @sql {{ #SOURCE.cycle_start }};;
+  }
+
   dimension usage_this_cycle {
-    label: 'Usage (current cycle)'
+    label: 'Usage'
     type: 'number'
-    definition: @sql {{ #SOURCE.usage_this_cycle }};;
+    definition: @sql {{ #SOURCE.usage }};;
   }
 
   dimension effective_limit {
@@ -96,27 +158,30 @@ Model user_credit_status {
     type: 'number'
     definition: @sql
       CASE WHEN {{ #SOURCE.effective_limit }} > 0
-        THEN {{ #SOURCE.usage_this_cycle }} / {{ #SOURCE.effective_limit }}
+        THEN {{ #SOURCE.usage }} / {{ #SOURCE.effective_limit }}
       END;;
   }
 
-  // 80% matches the app: the personal usage menu turns orange at 20% left
+  // 80% matches the app: the personal usage menu turns orange at 20% left.
+  // Past cycles get no status: their limits were not recorded.
   dimension status {
     label: 'AI Access'
     type: 'text'
     definition: @sql
       CASE
+        WHEN NOT {{ #SOURCE.is_current_cycle }} THEN NULL
         WHEN {{ #SOURCE.effective_limit }} IS NULL THEN 'Unlimited'
-        WHEN {{ #SOURCE.usage_this_cycle }} >= {{ #SOURCE.effective_limit }} THEN 'Limit reached'
-        WHEN {{ #SOURCE.usage_this_cycle }} >= 0.8 * {{ #SOURCE.effective_limit }} THEN 'Near limit'
+        WHEN {{ #SOURCE.usage }} >= {{ #SOURCE.effective_limit }} THEN 'Limit reached'
+        WHEN {{ #SOURCE.usage }} >= 0.8 * {{ #SOURCE.effective_limit }} THEN 'Near limit'
         ELSE 'Available'
       END;;
   }
 
-  measure total_usage {
-    label: 'Total Usage (current cycle)'
+  measure avg_usage_per_active_user {
+    label: 'Avg Credits per Active User'
     type: 'number'
-    definition: @aql sum(user_credit_status.usage_this_cycle);;
+    description: 'Average usage of the users who used AI at least once in the cycle.'
+    definition: @aql average(user_credit_status.usage_this_cycle) | where(user_credit_status.usage_this_cycle > 0);;
   }
 
   measure blocked_users {
